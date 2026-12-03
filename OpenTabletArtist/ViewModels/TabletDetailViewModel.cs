@@ -1472,15 +1472,18 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ButtonAppTabOption> TabletButtonAppTabs =>
         _tabletButtonAppTabs ??= BuildButtonAppTabs(_selectedTabletButtonAppKey, SelectTabletButtonAppCommand);
 
+    private int _tabletPresetButtonCount = -1;
     private IReadOnlyList<TabletButtonPresetOption>? _tabletButtonPresets;
     public IReadOnlyList<TabletButtonPresetOption> TabletButtonPresets =>
         _tabletButtonPresets ??= BuildTabletButtonPresets(_selectedTabletButtonAppKey);
 
     private IReadOnlyList<TabletButtonPresetOption> BuildTabletButtonPresets(string appKey)
     {
+        int buttonCount = AuxButtons.Count;
+        _tabletPresetButtonCount = buttonCount;
         var list = ButtonPresets.TabletPresets
             .Where(p => string.Equals(p.AppKey, appKey, StringComparison.OrdinalIgnoreCase))
-            .Select(p => new TabletButtonPresetOption(p, ApplyTabletButtonPresetCommand))
+            .Select(p => new TabletButtonPresetOption(p, ApplyTabletButtonPresetCommand, buttonCount))
             .ToList();
         var current = AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
         foreach (var item in list)
@@ -1527,6 +1530,12 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private void SyncTabletButtonPresets()
     {
         if (_tabletButtonPresets == null) return;
+        if (AuxButtons.Count != _tabletPresetButtonCount)
+        {
+            _tabletButtonPresets = BuildTabletButtonPresets(_selectedTabletButtonAppKey);
+            OnPropertyChanged(nameof(TabletButtonPresets));
+            return;
+        }
         var current = AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
         foreach (var item in _tabletButtonPresets)
             item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(current, item.Preset);
@@ -1536,15 +1545,18 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ButtonAppTabOption> PenButtonAppTabs =>
         _penButtonAppTabs ??= BuildButtonAppTabs(_selectedPenButtonAppKey, SelectPenButtonAppCommand);
 
+    private int _penPresetButtonCount = -1;
     private IReadOnlyList<PenButtonPresetOption>? _penButtonPresets;
     public IReadOnlyList<PenButtonPresetOption> PenButtonPresets =>
         _penButtonPresets ??= BuildPenButtonPresets(_selectedPenButtonAppKey, _profile.BindingSettings.PenButtons.ToList());
 
     private IReadOnlyList<PenButtonPresetOption> BuildPenButtonPresets(string appKey, IReadOnlyList<PluginSettingStore?> stores)
     {
+        int buttonCount = stores.Count;
+        _penPresetButtonCount = buttonCount;
         var list = ButtonPresets.PenPresets
             .Where(p => string.Equals(p.AppKey, appKey, StringComparison.OrdinalIgnoreCase))
-            .Select(p => new PenButtonPresetOption(p, ApplyPenButtonPresetCommand))
+            .Select(p => new PenButtonPresetOption(p, ApplyPenButtonPresetCommand, buttonCount))
             .ToList();
         foreach (var item in list)
             item.IsSelected = ButtonPresets.MatchesPenPreset(stores, item.Preset);
@@ -1579,6 +1591,12 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     {
         if (_penButtonPresets == null) return;
         var stores = current ?? _profile.BindingSettings.PenButtons.ToList();
+        if (stores.Count != _penPresetButtonCount)
+        {
+            _penButtonPresets = BuildPenButtonPresets(_selectedPenButtonAppKey, stores);
+            OnPropertyChanged(nameof(PenButtonPresets));
+            return;
+        }
         foreach (var item in _penButtonPresets)
             item.IsSelected = ButtonPresets.MatchesPenPreset(stores, item.Preset);
     }
@@ -2775,15 +2793,19 @@ public sealed partial class TabletButtonPresetOption : ObservableObject
 {
     public TabletButtonPreset Preset { get; }
     public string Title => Preset.Title;
-    public string Description => Preset.Description;
+    public string Description { get; }
     public IAsyncRelayCommand<TabletButtonPresetOption?> PickCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
 
-    public TabletButtonPresetOption(TabletButtonPreset preset, IAsyncRelayCommand<TabletButtonPresetOption?> pickCommand)
+    public TabletButtonPresetOption(
+        TabletButtonPreset preset,
+        IAsyncRelayCommand<TabletButtonPresetOption?> pickCommand,
+        int buttonCount = 0)
     {
         Preset = preset;
         PickCommand = pickCommand;
+        Description = ButtonPresets.DescribeTabletPreset(preset, buttonCount);
     }
 }
 
@@ -2792,14 +2814,18 @@ public sealed partial class PenButtonPresetOption : ObservableObject
 {
     public PenButtonPreset Preset { get; }
     public string Title => Preset.Title;
-    public string Description => Preset.Description;
+    public string Description { get; }
     public IAsyncRelayCommand<PenButtonPresetOption?> PickCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
 
-    public PenButtonPresetOption(PenButtonPreset preset, IAsyncRelayCommand<PenButtonPresetOption?> pickCommand)
+    public PenButtonPresetOption(
+        PenButtonPreset preset,
+        IAsyncRelayCommand<PenButtonPresetOption?> pickCommand,
+        int buttonCount = 0)
     {
         Preset = preset;
         PickCommand = pickCommand;
+        Description = ButtonPresets.DescribePenPreset(preset, buttonCount);
     }
 }

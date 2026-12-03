@@ -561,8 +561,16 @@ public class TabletDetailViewModelTests
 
         Assert.True(krita.IsSelected);
         Assert.Equal(4, vm.AuxButtons.Count);
+        Assert.Contains("B4:", krita.Description);
+        Assert.DoesNotContain("B5:", krita.Description);
+        Assert.DoesNotContain("B6:", krita.Description);
         Assert.Equal("E", vm.AuxButtons[0].Summary);
         Assert.Equal("Shift + I", vm.AuxButtons[1].Summary);
+
+        // Pen presets also scope their tooltip to the pen's actual barrel button count (2 on RTM-500).
+        var penFirst = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-krita-erase-color");
+        Assert.Contains("B2:", penFirst.Description);
+        Assert.DoesNotContain("B3:", penFirst.Description);
 
         // Switching to Photoshop app tab offers Photoshop's Erase + Eyedropper preset.
         var psTab = vm.TabletButtonAppTabs.First(t => t.Key == "photoshop");
@@ -673,6 +681,16 @@ public class TabletDetailViewModelTests
 
         Assert.Equal(6, vm.AuxButtons.Count);
         var krita = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-krita-color");
+        Assert.Contains("B5:", krita.Description);
+        Assert.Contains("B6:", krita.Description);
+        Assert.All(ButtonPresets.TabletPresets, p =>
+        {
+            Assert.Equal(6, p.Buttons.Count);
+            Assert.Contains("B5:", ButtonPresets.DescribeTabletPreset(p, 6));
+            Assert.Contains("B6:", ButtonPresets.DescribeTabletPreset(p, 6));
+            Assert.DoesNotContain("B5:", ButtonPresets.DescribeTabletPreset(p, 4));
+            Assert.DoesNotContain("B6:", ButtonPresets.DescribeTabletPreset(p, 4));
+        });
         await krita.PickCommand.ExecuteAsync(krita);
 
         Assert.True(krita.IsSelected);

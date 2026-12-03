@@ -344,6 +344,25 @@ public static class ButtonPresets
             [PenPresetSlot.Default(), PenPresetSlot.Key("T", ctrl: true), PenPresetSlot.Key("W", ctrl: true)]),
     ];
 
+    public static string DescribeForButtonCount(string description, int maxSlots, int buttonCount)
+    {
+        if (string.IsNullOrEmpty(description) || buttonCount <= 0)
+            return description;
+
+        var parts = description.Split(" · ");
+        if (parts.Length <= 1)
+            return description;
+
+        int limit = Math.Clamp(Math.Min(buttonCount, maxSlots), 1, parts.Length);
+        return string.Join(" · ", parts.Take(limit));
+    }
+
+    public static string DescribeTabletPreset(TabletButtonPreset preset, int buttonCount) =>
+        DescribeForButtonCount(preset.Description, preset.Buttons.Count, buttonCount);
+
+    public static string DescribePenPreset(PenButtonPreset preset, int buttonCount) =>
+        DescribeForButtonCount(preset.Description, preset.Slots.Count, buttonCount);
+
     public static bool MatchesTabletPreset(IReadOnlyList<AuxBinding?> current, TabletButtonPreset preset)
     {
         int count = Math.Min(current.Count, preset.Buttons.Count);

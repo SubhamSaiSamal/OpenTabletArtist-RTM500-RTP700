@@ -1,9 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using OpenTabletArtist.Domain;
 using OpenTabletArtist.ViewModels;
 using OpenTabletArtist.Views;
 using OpenTabletDriver.Desktop;
 using OpenTabletDriver.Desktop.Profiles;
+using OpenTabletDriver.Desktop.Reflection;
 using OtdInterop;
 
 namespace OpenTabletArtist.UiTests;
@@ -76,5 +79,76 @@ public class ViewBindingTests
         HarnessTests.Show(new TabletDetailView { DataContext = new { Nothing = "useful" } });
 
         Assert.NotEmpty(errors.Messages);
+    }
+
+    [AvaloniaFact]
+    public void BindingEditorDialog_ScrollTab_And_WheelsAndMouseSpeed_BindCleanly()
+    {
+        var scrollVm = new BindingEditorViewModel(
+            new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, "Up", 240),
+            "Clockwise",
+            new BindingEditorOptions(AllowMouse: false, AllowScroll: true));
+        using (var errors = BindingErrors.Capture())
+        {
+            var dlg = new BindingEditorDialog { DataContext = scrollVm, Width = 880, Height = 580 };
+            dlg.Show();
+            dlg.Measure(new Avalonia.Size(880, 580));
+            dlg.Arrange(new Avalonia.Rect(0, 0, 880, 580));
+            Dispatcher.UIThread.RunJobs();
+            errors.AssertNone($"{nameof(BindingEditorDialog)}.ScrollTab");
+            dlg.Close();
+        }
+
+        var settings = new Settings
+        {
+            Profiles = new ProfileCollection
+            {
+                new Profile
+                {
+                    Tablet = "Huion RTM-500",
+                    OutputMode = new PluginSettingStore("VoiDPlugins.OutputMode.WinInkRelativeMode")
+                    {
+                        Path = "VoiDPlugins.OutputMode.WinInkRelativeMode",
+                    },
+                    RelativeModeSettings = RelativeModeSettings.GetDefaults(),
+                    BindingSettings = new BindingSettings
+                    {
+                        WheelBindings =
+                        [
+                            new WheelBindingSettings
+                            {
+                                StepSize = 45,
+                                ClockwiseActivationThreshold = 45,
+                                CounterClockwiseActivationThreshold = 45,
+                                ClockwiseRotation = AuxKeyBinding.MakeScrollBinding("Down", 240),
+                                CounterClockwiseRotation = AuxKeyBinding.MakeScrollBinding("Up", 240),
+                            },
+                        ],
+                    },
+                },
+            },
+        };
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(),
+            settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        using (var errors = BindingErrors.Capture())
+        {
+            var penView = new PenDetailView { DataContext = vm };
+            var penWin = HarnessTests.Show(penView);
+            errors.AssertNone($"{nameof(PenDetailView)}.RelativeMode");
+            penWin.Close();
+        }
+
+        using (var errors = BindingErrors.Capture())
+        {
+            var tabletView = new TabletDetailView { DataContext = vm };
+            var tabletWin = HarnessTests.Show(tabletView);
+            tabletView.FindControl<RadioButton>("WheelsTab")!.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            errors.AssertNone($"{nameof(TabletDetailView)}.WheelsTab");
+            tabletWin.Close();
+        }
     }
 }

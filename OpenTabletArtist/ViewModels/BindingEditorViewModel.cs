@@ -10,9 +10,9 @@ using OpenTabletArtist.Services;
 namespace OpenTabletArtist.ViewModels;
 
 /// <summary>What the editor may offer for the button being edited (#1015).</summary>
-/// <param name="AllowMouseAndScroll">False under Windows Ink, where a mouse click can interrupt a stroke and
-/// scroll does nothing; the Mouse and Scroll tabs are then hidden.</param>
-public sealed record BindingEditorOptions(bool AllowMouseAndScroll = true)
+/// <param name="AllowMouse">False under Windows Ink, where a mouse click can interrupt a stroke; the Mouse tab is then hidden.</param>
+/// <param name="AllowScroll">False if scroll bindings should be hidden for this slot.</param>
+public sealed record BindingEditorOptions(bool AllowMouse = true, bool AllowScroll = true)
 {
     public static readonly BindingEditorOptions Default = new();
 }
@@ -52,20 +52,33 @@ public partial class BindingEditorViewModel : ObservableObject
     [ObservableProperty] private KeyOption? _selectedKeyOption;
     [ObservableProperty] private string? _selectedMouseButton;
     [ObservableProperty] private string? _selectedScroll;
+    [ObservableProperty] private double _scrollAmount = AuxKeyBinding.DefaultScrollAmount;
     [ObservableProperty] private string? _selectedMediaKey;
 
-    /// <summary>False hides the Mouse and Scroll tabs (Windows Ink, #1015).</summary>
-    public bool AllowMouseAndScroll { get; }
+    public double ScrollAmountMin => AuxKeyBinding.MinScrollAmount;
+    public double ScrollAmountMax => AuxKeyBinding.MaxScrollAmount;
+    public double ScrollAmountDefault => AuxKeyBinding.DefaultScrollAmount;
+    public string ScrollAmountText =>
+        $"{(ScrollAmount / AuxKeyBinding.DefaultScrollAmount).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}× ({(int)Math.Round(ScrollAmount)})";
+
+    /// <summary>False hides the Mouse tab (Windows Ink, #1015).</summary>
+    public bool AllowMouse { get; }
+
+    /// <summary>False hides the Scroll tab.</summary>
+    public bool AllowScroll { get; }
 
     public BindingEditorViewModel(AuxBinding initial, string title, BindingEditorOptions? options = null)
     {
         Title = title;
-        AllowMouseAndScroll = (options ?? BindingEditorOptions.Default).AllowMouseAndScroll;
+        var resolved = options ?? BindingEditorOptions.Default;
+        AllowMouse = resolved.AllowMouse;
+        AllowScroll = resolved.AllowScroll;
         BuildKeyboard();
 
-        // A mouse or scroll binding that is already saved but not allowed here opens on Keyboard. Nothing
-        // is changed by opening it; Save needs a keyboard choice, Clear removes it, Cancel keeps it.
-        if (!AllowMouseAndScroll && initial.Kind is AuxKind.Mouse or AuxKind.Scroll)
+        // A binding type that is already saved but not allowed here opens on Keyboard. Nothing is
+        // changed by opening it; Save needs an allowed choice, Clear removes it, Cancel keeps it.
+        if ((!AllowMouse && initial.Kind == AuxKind.Mouse)
+            || (!AllowScroll && initial.Kind == AuxKind.Scroll))
             initial = AuxBinding.Unbound;
 
         switch (initial.Kind)
@@ -89,6 +102,7 @@ public partial class BindingEditorViewModel : ObservableObject
             case AuxKind.Scroll:
                 SelectedTabIndex = ScrollTab;
                 SelectedScroll = initial.Scroll == AuxKeyBinding.None ? null : initial.Scroll;
+                ScrollAmount = Math.Clamp(initial.ScrollAmount, ScrollAmountMin, ScrollAmountMax);
                 break;
             default:
                 SelectedTabIndex = KeyboardTab;   // an unbound button opens on Keyboard
@@ -102,8 +116,8 @@ public partial class BindingEditorViewModel : ObservableObject
     {
         // A modifier on its own (Alt, Ctrl, Shift) is a complete binding: held while the button is held.
         KeyboardTab => SelectedKeyOption != null || Ctrl || Shift || Alt,
-        MouseTab => AllowMouseAndScroll && !string.IsNullOrEmpty(SelectedMouseButton),
-        ScrollTab => AllowMouseAndScroll && !string.IsNullOrEmpty(SelectedScroll),
+        MouseTab => AllowMouse && !string.IsNullOrEmpty(SelectedMouseButton),
+        ScrollTab => AllowScroll && !string.IsNullOrEmpty(SelectedScroll),
         MediaTab => !string.IsNullOrEmpty(SelectedMediaKey),
         _ => false,
     };
@@ -127,6 +141,7 @@ public partial class BindingEditorViewModel : ObservableObject
     partial void OnSelectedKeyOptionChanged(KeyOption? value) { SaveCommand.NotifyCanExecuteChanged(); UpdateCombo(); }
     partial void OnSelectedMouseButtonChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
     partial void OnSelectedScrollChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
+    partial void OnScrollAmountChanged(double value) => OnPropertyChanged(nameof(ScrollAmountText));
     partial void OnSelectedMediaKeyChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -138,7 +153,8 @@ public partial class BindingEditorViewModel : ObservableObject
                                           new AuxCombo(Ctrl, Shift, Alt, SelectedKeyOption?.Value ?? AuxKeyBinding.None),
                                           AuxKeyBinding.None, AuxKeyBinding.None),
             MouseTab => new AuxBinding(AuxKind.Mouse, AuxCombo.Unbound, SelectedMouseButton!, AuxKeyBinding.None),
-            ScrollTab => new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, SelectedScroll!),
+            ScrollTab => new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, SelectedScroll!,
+                                        (int)Math.Round(ScrollAmount)),
             // A media key is a keyboard binding with no modifiers.
             MediaTab => new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, SelectedMediaKey!),
                                        AuxKeyBinding.None, AuxKeyBinding.None),

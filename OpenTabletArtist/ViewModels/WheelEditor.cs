@@ -71,13 +71,13 @@ public partial class WheelEditor : ObservableObject
             _wheelSteps = Math.Round(360.0 / step);
             StepInfo = $"≈{step:0.#}° per step · {_wheelSteps:0} steps per full turn";
             ThresholdMin = step;
-            ThresholdMax = Math.Max(step * 2, 90);
+            ThresholdMax = Math.Max(step * 4, 180);
             ThresholdTick = step;
         }
         else
         {
             ThresholdMin = 1;
-            ThresholdMax = 90;
+            ThresholdMax = 180;
             ThresholdTick = 1;
         }
 

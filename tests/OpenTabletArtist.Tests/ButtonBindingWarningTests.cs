@@ -33,9 +33,9 @@ public class ButtonBindingWarningTests
     }
 
     [Fact]
-    public void Scroll_UnderWindowsInk_Warns()
+    public void Scroll_UnderWindowsInk_DoesNotWarn()
     {
-        Assert.Equal(BindingSafety.Message(BindingHazard.ScrollUnderWindowsInk), Row(Scroll("Up"), ink: true).Warning);
+        Assert.False(Row(Scroll("Up"), ink: true).HasWarning);
     }
 
     [Fact]

@@ -211,15 +211,18 @@ public class BindingEditorRecordingTests
     [Fact]
     public void Options_DefaultOffersMouseAndScroll()
     {
-        Assert.True(Fresh().AllowMouseAndScroll);
-        Assert.True(Fresh(new BindingEditorOptions()).AllowMouseAndScroll);
+        Assert.True(Fresh().AllowMouse);
+        Assert.True(Fresh().AllowScroll);
+        Assert.True(Fresh(new BindingEditorOptions()).AllowMouse);
+        Assert.True(Fresh(new BindingEditorOptions()).AllowScroll);
     }
 
     [Fact]
-    public void UnderWindowsInk_MouseAndScrollTabsCannotBeSaved()
+    public void UnderWindowsInk_MouseTabCannotBeSaved_ScrollTabCan()
     {
-        var vm = Fresh(new BindingEditorOptions(AllowMouseAndScroll: false));
-        Assert.False(vm.AllowMouseAndScroll);
+        var vm = Fresh(new BindingEditorOptions(AllowMouse: false, AllowScroll: true));
+        Assert.False(vm.AllowMouse);
+        Assert.True(vm.AllowScroll);
 
         vm.SelectedTabIndex = BindingEditorViewModel.MouseTab;
         vm.SelectedMouseButton = "Left";
@@ -227,7 +230,7 @@ public class BindingEditorRecordingTests
 
         vm.SelectedTabIndex = BindingEditorViewModel.ScrollTab;
         vm.SelectedScroll = "Up";
-        Assert.False(vm.CanSave);
+        Assert.True(vm.CanSave);
     }
 
     [Fact]
@@ -235,7 +238,7 @@ public class BindingEditorRecordingTests
     {
         var click = new AuxBinding(AuxKind.Mouse, AuxCombo.Unbound, "Right", AuxKeyBinding.None);
 
-        var vm = new BindingEditorViewModel(click, "Button 1", new BindingEditorOptions(AllowMouseAndScroll: false));
+        var vm = new BindingEditorViewModel(click, "Button 1", new BindingEditorOptions(AllowMouse: false, AllowScroll: true));
 
         Assert.Equal(BindingEditorViewModel.KeyboardTab, vm.SelectedTabIndex);
         Assert.False(vm.CanSave);               // needs a keyboard choice
@@ -248,7 +251,7 @@ public class BindingEditorRecordingTests
     public void UnderWindowsInk_AnExistingMouseBindingCanStillBeCleared()
     {
         var click = new AuxBinding(AuxKind.Mouse, AuxCombo.Unbound, "Right", AuxKeyBinding.None);
-        var vm = new BindingEditorViewModel(click, "Button 1", new BindingEditorOptions(AllowMouseAndScroll: false));
+        var vm = new BindingEditorViewModel(click, "Button 1", new BindingEditorOptions(AllowMouse: false, AllowScroll: true));
 
         vm.ClearCommand.Execute(null);
 
@@ -260,7 +263,7 @@ public class BindingEditorRecordingTests
     {
         var click = new AuxBinding(AuxKind.Mouse, AuxCombo.Unbound, "Right", AuxKeyBinding.None);
 
-        var vm = new BindingEditorViewModel(click, "Button 1", new BindingEditorOptions(AllowMouseAndScroll: true));
+        var vm = new BindingEditorViewModel(click, "Button 1", new BindingEditorOptions(AllowMouse: true, AllowScroll: true));
 
         Assert.Equal(BindingEditorViewModel.MouseTab, vm.SelectedTabIndex);
         Assert.True(vm.CanSave);

@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="using:OpenTabletArtist.Converters"
+        xmlns:ctrl="using:OpenTabletArtist.Controls"
         x:Class="OpenTabletArtist.Views.BindingEditorDialog"
         Title="{Binding Title}"
         Width="880" Height="580"
@@ -110,12 +111,12 @@
                              IsChecked="{Binding IsKeyboardTab, Mode=TwoWay}" />
                 <RadioButton Classes="tab" Content="MEDIA" GroupName="type"
                              IsChecked="{Binding IsMediaTab, Mode=TwoWay}" />
-                <!-- Hidden under Windows Ink (#1015): a click there can interrupt a stroke and scroll does nothing. -->
+                <!-- Mouse clicks are hidden under Windows Ink (#1015): a click can interrupt a stroke. -->
                 <RadioButton Classes="tab" Content="MOUSE" GroupName="type"
-                             IsVisible="{Binding AllowMouseAndScroll}"
+                             IsVisible="{Binding AllowMouse}"
                              IsChecked="{Binding IsMouseTab, Mode=TwoWay}" />
                 <RadioButton Classes="tab" Content="SCROLL" GroupName="type"
-                             IsVisible="{Binding AllowMouseAndScroll}"
+                             IsVisible="{Binding AllowScroll}"
                              IsChecked="{Binding IsScrollTab, Mode=TwoWay}" />
             </StackPanel>
         </Border>
@@ -184,17 +185,35 @@
             </StackPanel>
 
             <!-- Scroll -->
-            <StackPanel Spacing="7" IsVisible="{Binding IsScrollTab}">
-                <TextBlock Text="DIRECTION" Classes="caption" />
-                <StackPanel Spacing="6">
-                    <RadioButton Content="Scroll up" GroupName="sc"
-                                 IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Up}" />
-                    <RadioButton Content="Scroll down" GroupName="sc"
-                                 IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Down}" />
-                    <RadioButton Content="Scroll left" GroupName="sc"
-                                 IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Left}" />
-                    <RadioButton Content="Scroll right" GroupName="sc"
-                                 IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Right}" />
+            <StackPanel Spacing="14" IsVisible="{Binding IsScrollTab}">
+                <StackPanel Spacing="7">
+                    <TextBlock Text="DIRECTION" Classes="caption" />
+                    <StackPanel Spacing="6">
+                        <RadioButton Content="Scroll up" GroupName="sc"
+                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Up}" />
+                        <RadioButton Content="Scroll down" GroupName="sc"
+                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Down}" />
+                        <RadioButton Content="Scroll left" GroupName="sc"
+                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Left}" />
+                        <RadioButton Content="Scroll right" GroupName="sc"
+                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Right}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="7" MaxWidth="440" HorizontalAlignment="Left">
+                    <TextBlock Text="SPEED" Classes="caption" />
+                    <ctrl:LabeledSlider Label="Scroll speed" LabelWidth="110"
+                                        Minimum="{Binding ScrollAmountMin}"
+                                        Maximum="{Binding ScrollAmountMax}"
+                                        TickFrequency="30" SmallChange="30" LargeChange="60"
+                                        IsSnapToTickEnabled="True"
+                                        Ticks="60,120,240,360,480,600"
+                                        TickPlacement="BottomRight"
+                                        Value="{Binding ScrollAmount}"
+                                        DefaultValue="{Binding ScrollAmountDefault}"
+                                        ValueTextOverride="{Binding ScrollAmountText}"
+                                        Monospace="True" ValueWidth="96"
+                                        ToolTip.Tip="Distance scrolled per wheel step (1× = 120 standard tick)." />
                 </StackPanel>
             </StackPanel>
 

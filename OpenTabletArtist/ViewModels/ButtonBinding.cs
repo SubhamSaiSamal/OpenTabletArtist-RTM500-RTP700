@@ -54,7 +54,6 @@ public partial class ButtonBinding : ObservableObject
             return _applied.Kind switch
             {
                 AuxKind.Mouse when _applied.IsBound => BindingHazard.MouseClickUnderWindowsInk,
-                AuxKind.Scroll when _applied.IsBound => BindingHazard.ScrollUnderWindowsInk,
                 _ => BindingHazard.None,
             };
         }

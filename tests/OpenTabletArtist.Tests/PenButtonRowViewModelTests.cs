@@ -191,11 +191,11 @@ public class PenButtonRowViewModelTests
     }
 
     [Fact]
-    public void ScrollUnderWindowsInk_IsWarned_WithoutAFix()
+    public void ScrollUnderWindowsInk_IsNotWarned()
     {
         var row = Row(new Recorder(), AuxKeyBinding.MakeScrollBinding("Up"));
 
-        Assert.Equal(BindingSafety.Message(BindingHazard.ScrollUnderWindowsInk), row.Warning);
+        Assert.False(row.HasWarning);
         Assert.False(row.CanSwitchToBarrel);
     }
 
@@ -329,14 +329,16 @@ public class PenButtonRowViewModelTests
     [Theory]
     [InlineData(Ink, false)]
     [InlineData(MouseOutput, true)]
-    public async Task UseShortcut_TellsTheEditorWhetherMouseAndScrollAreAllowed(bool ink, bool allowed)
+    public async Task UseShortcut_TellsTheEditorWhetherMouseIsAllowed_AndAlwaysAllowsScroll(bool ink, bool allowed)
     {
         var r = new Recorder { EditorResult = null };
         var row = Row(r, null, ink);
 
         await row.UseShortcutCommand.ExecuteAsync(null);
 
-        Assert.Equal(allowed, Assert.Single(r.EditorOpened).Options.AllowMouseAndScroll);
+        var opts = Assert.Single(r.EditorOpened).Options;
+        Assert.Equal(allowed, opts.AllowMouse);
+        Assert.True(opts.AllowScroll);
     }
 
     [Fact]

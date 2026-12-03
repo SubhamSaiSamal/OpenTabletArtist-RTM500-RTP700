@@ -440,4 +440,35 @@ public class TabletDetailViewModelTests
 
         Assert.Equal(WinInkAbsolute, settings.Profiles.First().OutputMode!.Path);
     }
+
+    [Fact]
+    public async Task RelativeSensitivity_LoadsAndPersistsLinkedAndUnlinked()
+    {
+        var settings = SettingsWithMode("T", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        settings.Profiles.First().RelativeModeSettings = new RelativeModeSettings { XSensitivity = 14, YSensitivity = 14 };
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        Assert.True(vm.IsRelativeOutputMode);
+        Assert.Equal(14, vm.RelativeXSensitivity);
+        Assert.Equal(14, vm.RelativeYSensitivity);
+        Assert.True(vm.LinkRelativeSensitivity);
+
+        vm.RelativeXSensitivity = 22.5;
+        Assert.Equal(22.5, vm.RelativeYSensitivity);
+        await vm.FlushPendingEditsAsync();
+
+        var rel = settings.Profiles.First().RelativeModeSettings!;
+        Assert.Equal(22.5f, rel.XSensitivity);
+        Assert.Equal(22.5f, rel.YSensitivity);
+
+        vm.LinkRelativeSensitivity = false;
+        vm.RelativeYSensitivity = 18;
+        Assert.Equal(22.5, vm.RelativeXSensitivity);
+        await vm.FlushPendingEditsAsync();
+
+        Assert.Equal(22.5f, rel.XSensitivity);
+        Assert.Equal(18f, rel.YSensitivity);
+    }
 }

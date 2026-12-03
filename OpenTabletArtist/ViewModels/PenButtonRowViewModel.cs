@@ -200,7 +200,7 @@ public partial class PenButtonRowViewModel : ObservableObject
         if (_editShortcut == null) { RevertSelection(); return; }
 
         var current = PenButtonBinding.ReadShortcut(_store);
-        var options = new BindingEditorOptions(AllowMouseAndScroll: !_outputIsWindowsInk);
+        var options = new BindingEditorOptions(AllowMouse: !_outputIsWindowsInk, AllowScroll: true);
         var result = await _editShortcut(current, $"Button {_index}", options);
 
         if (result is not { } binding) { RevertSelection(); return; } // cancelled

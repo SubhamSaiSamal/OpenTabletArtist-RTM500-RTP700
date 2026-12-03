@@ -150,6 +150,33 @@
                                 HorizontalAlignment="Left"
                                 IsVisible="{Binding CanFixOutputMode}" />
                     </StackPanel>
+
+                    <!-- Mouse-like (Relative) cursor speed, shown when Relative movement mode is active. -->
+                    <StackPanel IsVisible="{Binding IsRelativeOutputMode}" Margin="0,20,0,0" Spacing="8">
+                        <TextBlock Text="mouse speed" Classes="Display section" />
+                        <ctrl:LabeledSlider Label="Horizontal (X)" LabelWidth="110"
+                                            Minimum="{Binding RelativeSensitivityMin}"
+                                            Maximum="{Binding RelativeSensitivityMax}"
+                                            TickFrequency="0.5" SmallChange="0.5" LargeChange="5"
+                                            IsSnapToTickEnabled="True"
+                                            Value="{Binding RelativeXSensitivity}"
+                                            DefaultValue="{Binding RelativeSensitivityDefault}"
+                                            ValueTextOverride="{Binding RelativeXSensitivityText}"
+                                            Monospace="True" ValueWidth="82"
+                                            ToolTip.Tip="Cursor speed horizontally (px/mm) in Mouse-like (Relative) mode." />
+                        <ctrl:LabeledSlider Label="Vertical (Y)" LabelWidth="110"
+                                            Minimum="{Binding RelativeSensitivityMin}"
+                                            Maximum="{Binding RelativeSensitivityMax}"
+                                            TickFrequency="0.5" SmallChange="0.5" LargeChange="5"
+                                            IsSnapToTickEnabled="True"
+                                            Value="{Binding RelativeYSensitivity}"
+                                            DefaultValue="{Binding RelativeSensitivityDefault}"
+                                            ValueTextOverride="{Binding RelativeYSensitivityText}"
+                                            Monospace="True" ValueWidth="82"
+                                            ToolTip.Tip="Cursor speed vertically (px/mm) in Mouse-like (Relative) mode." />
+                        <CheckBox Content="Match X and Y speed"
+                                  IsChecked="{Binding LinkRelativeSensitivity, Mode=TwoWay}" />
+                    </StackPanel>
                 </StackPanel>
 
             </WrapPanel>

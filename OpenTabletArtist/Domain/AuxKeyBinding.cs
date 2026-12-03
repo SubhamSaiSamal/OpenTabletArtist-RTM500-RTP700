@@ -29,9 +29,10 @@ public sealed record AuxCombo(bool Ctrl, bool Shift, bool Alt, string Key)
 public enum AuxKind { None, Keyboard, Mouse, Scroll }
 
 /// <summary>A full express-key binding the editor can model: nothing, a keyboard <see cref="AuxCombo"/>,
-/// a mouse button, or a scroll direction. Carries each value so the UI keeps every editor's state
+/// a mouse button, or a scroll direction + speed. Carries each value so the UI keeps every editor's state
 /// while switching type.</summary>
-public sealed record AuxBinding(AuxKind Kind, AuxCombo Combo, string MouseButton, string Scroll)
+public sealed record AuxBinding(AuxKind Kind, AuxCombo Combo, string MouseButton, string Scroll,
+    int ScrollAmount = AuxKeyBinding.DefaultScrollAmount)
 {
     public static readonly AuxBinding Unbound =
         new(AuxKind.None, AuxCombo.Unbound, AuxKeyBinding.None, AuxKeyBinding.None);
@@ -60,7 +61,9 @@ public static class AuxKeyBinding
     public const string MouseScrollBindingPath = "OpenTabletDriver.Desktop.Binding.MouseScrollBinding";
 
     // One wheel tick (Windows/Linux). Negative scrolls up/left, positive down/right.
-    private const int ScrollTick = 120;
+    public const int DefaultScrollAmount = 120;
+    public const int MinScrollAmount = 30;
+    public const int MaxScrollAmount = 600;
     private const string Up = "Up", Down = "Down", Left = "Left", Right = "Right";
 
     /// <summary>Picker sentinel + OTD's own key name for "no key": maps to an unbound button.</summary>
@@ -171,17 +174,30 @@ public static class AuxKeyBinding
         if (store?.Path != MouseScrollBindingPath) return None;
         var direction = store.Settings?.FirstOrDefault(s => s.Property == "Direction")?.Value?.ToString();
         var amount = store.Settings?.FirstOrDefault(s => s.Property == "Amount") is { HasValue: true } s
-            ? s.GetValue<int>() : ScrollTick;
+            ? s.GetValue<int>() : DefaultScrollAmount;
+        var invert = store.Settings?.FirstOrDefault(s => s.Property == "Invert") is { HasValue: true } inv
+            && inv.GetValue<bool>();
+        if (invert) amount = -amount;
         var horizontal = string.Equals(direction, "Horizontal", StringComparison.OrdinalIgnoreCase);
         return horizontal ? (amount < 0 ? Left : Right) : (amount < 0 ? Up : Down);
     }
 
-    /// <summary>A Mouse Scroll Binding store for a direction, or null (unbound) for "None".</summary>
-    public static PluginSettingStore? MakeScrollBinding(string? scroll)
+    /// <summary>The positive scroll step magnitude in ticks-per-step (default 120 = 1×).</summary>
+    public static int ReadScrollAmount(PluginSettingStore? store)
+    {
+        if (store?.Path != MouseScrollBindingPath) return DefaultScrollAmount;
+        var amount = store.Settings?.FirstOrDefault(s => s.Property == "Amount") is { HasValue: true } s
+            ? s.GetValue<int>() : DefaultScrollAmount;
+        return amount == 0 ? DefaultScrollAmount : Math.Abs(amount);
+    }
+
+    /// <summary>A Mouse Scroll Binding store for a direction and step speed, or null (unbound) for "None".</summary>
+    public static PluginSettingStore? MakeScrollBinding(string? scroll, int scrollAmount = DefaultScrollAmount)
     {
         if (string.IsNullOrEmpty(scroll) || scroll == None) return null;
+        var magnitude = Math.Clamp(Math.Abs(scrollAmount), 1, MaxScrollAmount * 4);
         var horizontal = scroll is Left or Right;
-        var amount = scroll is Up or Left ? -ScrollTick : ScrollTick;
+        var amount = scroll is Up or Left ? -magnitude : magnitude;
         var store = NewStore(MouseScrollBindingPath);
         store.Settings.Add(new PluginSetting("Direction", horizontal ? "Horizontal" : "Vertical"));
         store.Settings.Add(new PluginSetting("Amount", amount));
@@ -202,7 +218,7 @@ public static class AuxKeyBinding
                 : new AuxBinding(AuxKind.Mouse, AuxCombo.Unbound, button, None);
         }
         if (store.Path == MouseScrollBindingPath)
-            return new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, None, ReadScroll(store));
+            return new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, None, ReadScroll(store), ReadScrollAmount(store));
         var combo = ReadCombo(store);
         if (combo == null) return null;                       // a binding the editor can't model
         return combo.IsBound ? new AuxBinding(AuxKind.Keyboard, combo, None, None) : AuxBinding.Unbound;
@@ -214,7 +230,7 @@ public static class AuxKeyBinding
     {
         AuxKind.Keyboard => MakeBinding(binding.Combo),
         AuxKind.Mouse => MakeMouseBinding(binding.MouseButton),
-        AuxKind.Scroll => MakeScrollBinding(binding.Scroll),
+        AuxKind.Scroll => MakeScrollBinding(binding.Scroll, binding.ScrollAmount),
         _ => null,
     };
 
@@ -224,9 +240,18 @@ public static class AuxKeyBinding
     {
         AuxKind.Keyboard => binding.Combo.IsBound ? DescribeCombo(binding.Combo) : "Do nothing",
         AuxKind.Mouse => IsBoundValue(binding.MouseButton) ? DescribeMouse(binding.MouseButton) : "Do nothing",
-        AuxKind.Scroll => IsBoundValue(binding.Scroll) ? $"Scroll {binding.Scroll.ToLowerInvariant()}" : "Do nothing",
+        AuxKind.Scroll => IsBoundValue(binding.Scroll) ? DescribeScroll(binding.Scroll, binding.ScrollAmount) : "Do nothing",
         _ => "Do nothing",
     };
+
+    private static string DescribeScroll(string scroll, int scrollAmount)
+    {
+        var dir = $"Scroll {scroll.ToLowerInvariant()}";
+        if (scrollAmount <= 0 || scrollAmount == DefaultScrollAmount) return dir;
+        var mult = (scrollAmount / (double)DefaultScrollAmount)
+            .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        return $"{dir} ({mult}×)";
+    }
 
     private static bool IsBoundValue(string v) => !string.IsNullOrEmpty(v) && v != None;
 
@@ -249,7 +274,7 @@ public static class AuxKeyBinding
     {
         AuxKind.Keyboard => binding.Combo.IsBound ? ComboParts(binding.Combo) : [],
         AuxKind.Mouse => IsBoundValue(binding.MouseButton) ? [DescribeMouse(binding.MouseButton)] : [],
-        AuxKind.Scroll => IsBoundValue(binding.Scroll) ? [$"Scroll {binding.Scroll.ToLowerInvariant()}"] : [],
+        AuxKind.Scroll => IsBoundValue(binding.Scroll) ? [DescribeScroll(binding.Scroll, binding.ScrollAmount)] : [],
         _ => [],
     };
 

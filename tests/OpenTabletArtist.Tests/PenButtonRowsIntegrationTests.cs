@@ -197,7 +197,7 @@ public class PenButtonRowsIntegrationTests
     [Theory]
     [InlineData(WinInkAbsolute, false)]
     [InlineData(NativeAbsolute, true)]
-    public async Task ExpressKeyEditor_IsToldWhetherMouseAndScrollAreAllowed(string outputMode, bool allowed)
+    public async Task ExpressKeyEditor_TellsMouseFromWindowsInk_AndAlwaysAllowsScroll(string outputMode, bool allowed)
     {
         var settings = WithExpressKeys(outputMode, AuxKeyBinding.MakeKeyBinding("B"));
         BindingEditorOptions? seen = null;
@@ -206,6 +206,7 @@ public class PenButtonRowsIntegrationTests
         await vm.AuxButtons[0].EditCommand.ExecuteAsync(null);
 
         Assert.NotNull(seen);
-        Assert.Equal(allowed, seen!.AllowMouseAndScroll);
+        Assert.Equal(allowed, seen!.AllowMouse);
+        Assert.True(seen.AllowScroll);
     }
 }

@@ -28,11 +28,11 @@ public class BindingSafetyTests
     [InlineData("Down")]
     [InlineData("Left")]
     [InlineData("Right")]
-    public void Scroll_UnderWindowsInk_IsAHazard(string direction)
+    public void Scroll_UnderWindowsInk_IsFine(string direction)
     {
         var store = AuxKeyBinding.MakeScrollBinding(direction);
 
-        Assert.Equal(BindingHazard.ScrollUnderWindowsInk, BindingSafety.Assess(store, outputIsWindowsInk: true));
+        Assert.Equal(BindingHazard.None, BindingSafety.Assess(store, outputIsWindowsInk: true));
     }
 
     [Fact]

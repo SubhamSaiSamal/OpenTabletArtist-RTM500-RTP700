@@ -114,76 +114,35 @@ jobs:
       - name: Publish app (framework-dependent win-x64, single file)
         run: dotnet publish OpenTabletArtist/OpenTabletArtist.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ steps.ver.outputs.version }} -o publish/OpenTabletArtist
 
-      # The daemon OTA ships is OpenTabletDriver's own released binary, downloaded here rather than
-      # built from the submodule (#786). The OTD maintainers cannot support a binary they did not
-      # produce, even when the source is their tag rebuilt -- so what lands in Daemon/ is the artifact
-      # they published, and a bug report against it is one they recognise.
-      #
-      # OTD_SHA256 is the digest of that asset. It is pinned for the same reason VMULTI_SHA256 is: a
-      # release asset can be replaced in place, and this one is extracted and executed. It is tied to the
-      # tag below, so bumping the submodule means re-pinning this -- the verification fails loudly rather
-      # than quietly shipping something else.
-      #
-      # Only the daemon is taken. The archive also carries OTD's Console and WPF UX (another ~18 MB);
-      # OTA drives the daemon over RPC and hides the "launch OTD UX" affordance in published builds, so
-      # shipping those would be redistributing binaries nothing here uses. The daemon is single-file and
-      # runs on its own -- verified by extracting it alone and calling --version.
-      - name: Download the official OpenTabletDriver daemon into Daemon/
+      # Build our patched OpenTabletDriver daemon + UX straight from the submodule so RTM-500 touch
+      # strip parsing and Windows Ink scrolling work out of the box without swapping binaries.
+      - name: Publish patched OpenTabletDriver daemon and UX into Daemon/
         shell: pwsh
-        env:
-          OTD_SHA256: "A41D719621CC05F5987C251A5D35099A5D751F1BA2F454652B1AA2B87376F8BD"
         run: |
           $ErrorActionPreference = 'Stop'
-
-          # The version comes from the submodule's release tag, the same source the Windows Ink step uses,
-          # so the daemon we ship and the libraries OTA compiles against can never name different releases.
-          $otdTag = $null
-          try { $otdTag = (git -C external/OpenTabletDriver describe --tags --exact-match 2>$null) } catch { }
-          if ($otdTag) { $otdTag = $otdTag.Trim() }
-          if ($otdTag -notmatch '^v?\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$') {
-            throw "The OpenTabletDriver submodule is not on an exact release tag (got '$otdTag')."
-          }
-          $version = $otdTag -replace '^v',''
-          $asset   = "OpenTabletDriver-${version}_win-x64.zip"
-          $url     = "https://github.com/OpenTabletDriver/OpenTabletDriver/releases/download/$otdTag/$asset"
-
-          $tmp = Join-Path $env:RUNNER_TEMP 'otd'
-          New-Item -ItemType Directory -Force $tmp | Out-Null
-          $zip = Join-Path $tmp $asset
-
-          Write-Host "Downloading $url"
-          Invoke-WebRequest $url -OutFile $zip
-
-          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash
-          if ($actual -ne $env:OTD_SHA256.ToUpperInvariant()) {
-            throw "OpenTabletDriver archive digest mismatch: expected $($env:OTD_SHA256), got $actual. If the submodule tag moved, re-pin OTD_SHA256."
-          }
-          Write-Host "Archive digest verified: $actual"
-
-          # Entries are nested under a version-named folder, so pick the daemon out by name rather than
-          # expanding the archive and hoping the layout is flat.
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $rev = (git -C external/OpenTabletDriver rev-parse --short=8 HEAD).Trim()
           $dest = 'publish/OpenTabletArtist/Daemon'
           New-Item -ItemType Directory -Force $dest | Out-Null
 
-          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
-          try {
-            $entry = $archive.Entries | Where-Object { $_.Name -eq 'OpenTabletDriver.Daemon.exe' } | Select-Object -First 1
-            if (-not $entry) { throw "OpenTabletDriver.Daemon.exe was not in $asset." }
-            [System.IO.Compression.ZipFileExtensions]::ExtractToFile(
-              $entry, (Join-Path $dest 'OpenTabletDriver.Daemon.exe'), $true)
-          }
-          finally { $archive.Dispose() }
+          dotnet publish external/OpenTabletDriver/OpenTabletDriver.Daemon/OpenTabletDriver.Daemon.csproj `
+            -c Release -r win-x64 --no-self-contained `
+            -p:PublishSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded `
+            -p:PublishReferencesDocumentationFiles=false `
+            -p:SuppressNETCoreSdkPreviewMessage=true `
+            -p:VersionSuffix="-$rev" -p:SourceRevisionId="$rev" `
+            -o $dest
+          if ($LASTEXITCODE -ne 0) { throw "OpenTabletDriver.Daemon publish failed." }
 
-          # Deliberately no "userdata" folder beside the daemon. OTD reads
-          # GetExistingPathOrLast(ProgramDirectory/userdata, $LOCALAPPDATA\OpenTabletDriver), so creating
-          # one here would give the bundled daemon a private settings directory. Sharing the normal
-          # location is the decision (docs/design/official-otd-release.md): it is what already happens, and
-          # isolating it would be a migration that makes existing users' settings appear to vanish.
-          #
-          # If you are here to add one: that is the change, and it needs the migration story that section
-          # describes, not just the mkdir.
-          Write-Host "Bundled the official OpenTabletDriver $otdTag daemon."
+          dotnet publish external/OpenTabletDriver/OpenTabletDriver.UX.Wpf/OpenTabletDriver.UX.Wpf.csproj `
+            -c Release -r win-x64 --no-self-contained `
+            -p:PublishSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded `
+            -p:PublishReferencesDocumentationFiles=false `
+            -p:SuppressNETCoreSdkPreviewMessage=true `
+            -p:VersionSuffix="-$rev" -p:SourceRevisionId="$rev" `
+            -o $dest
+          if ($LASTEXITCODE -ne 0) { throw "OpenTabletDriver.UX.Wpf publish failed." }
+
+          Write-Host "Bundled patched OpenTabletDriver 0.6.8.1-$rev daemon + UX."
 
       # Bundle our pressure-curve OTD plugin so the app can install it into the daemon's plugin dir
       # at runtime (PressurePluginInstaller looks for BundledPlugins/<folder>/ next to the app first).
@@ -234,19 +193,15 @@ jobs:
           # try/catch rather than $LASTEXITCODE because PowerShell 7.4 turns a failing native command into
           # a terminating error under ErrorActionPreference='Stop' — the same trap noted on the tag
           # checkout step above.
-          $otdTag = $null
-          try { $otdTag = (git -C external/OpenTabletDriver describe --tags --exact-match 2>$null) } catch { }
-          if ($otdTag) { $otdTag = $otdTag.Trim() }
-          if ($otdTag -notmatch '^v?\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$') {
-            throw "The OpenTabletDriver submodule is not on an exact release tag (got '$otdTag'), so the OTD version can't be determined."
+          [xml]$otdProps = Get-Content 'external/OpenTabletDriver/Directory.Build.props'
+          $baseVer = ($otdProps.Project.PropertyGroup.VersionBase | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if ([string]::IsNullOrWhiteSpace($baseVer)) {
+            throw "Could not read VersionBase from external/OpenTabletDriver/Directory.Build.props."
           }
-          # Four-part, matching the FileVersion this used to read (a tag of v0.6.8 says 0.6.8 while the
-          # assembly says 0.6.8.0; v0.6.8.1 already has four). Pad to four rather than append ".0", which
-          # would make five. The comparisons below are version-typed, so the shape matters.
-          $parts = @(($otdTag -replace '^v','' -replace '-.*$','').Split('.'))
+          $parts = @(($baseVer -replace '^v','' -replace '-.*$','').Split('.'))
           while ($parts.Count -lt 4) { $parts += '0' }
           $otd = [version]($parts -join '.')
-          Write-Host "Bundled OpenTabletDriver version: $otd (submodule tag $otdTag)"
+          Write-Host "Bundled OpenTabletDriver version: $otd (from Directory.Build.props)"
 
           # Mirrors PluginMetadata.IsSupportedBy exactly -- the same rule the app applies to the online
           # lookup and now to the offline bundle. Note it compares major and minor for EQUALITY, not
@@ -362,6 +317,7 @@ jobs:
           $required = @(
             'OpenTabletArtist.exe',
             'Daemon/OpenTabletDriver.Daemon.exe',
+            'Daemon/OpenTabletDriver.UX.Wpf.exe',
             'BundledPlugins/OpenTabletArtistDynamics/OpenTabletArtist.Dynamics.dll',
             'BundledPlugins/WindowsInk/metadata.json',
             'Bundled/VMulti.Driver.zip',
@@ -383,11 +339,12 @@ jobs:
             throw "Single-file publish did not produce a single-file root."
           }
 
-          # Same for the daemon folder (#585).
+          # Keep Daemon/ clean: only single-file OTD daemon + UX executables.
+          $allowedDaemon = @('OpenTabletDriver.Daemon.exe', 'OpenTabletDriver.UX.Wpf.exe')
           $looseDaemon = Get-ChildItem "$root/Daemon" -File |
-            Where-Object { $_.Name -ne 'OpenTabletDriver.Daemon.exe' }
+            Where-Object { $_.Name -notin $allowedDaemon }
           if ($looseDaemon) {
-            Write-Host "::error::Daemon/ should hold only OpenTabletDriver.Daemon.exe, but also has: $($looseDaemon.Name -join ', ')"
+            Write-Host "::error::Daemon/ should hold only $($allowedDaemon -join ', '), but also has: $($looseDaemon.Name -join ', ')"
             throw "Single-file publish did not produce a single-file Daemon folder."
           }
           foreach ($rel in $required) {

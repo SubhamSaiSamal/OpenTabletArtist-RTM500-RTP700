@@ -100,6 +100,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         Hover = 2,
         WheelThreshold = 4,
         Size = 8,
+        RelativeMode = 16,
     }
 
     /// <summary>The user has edited <paramref name="group"/>; its persist has not run yet.</summary>
@@ -1056,6 +1057,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         _hoverPersistDebounce.CancelPending();
         _sizeDebounce.CancelPending();
         _wheelThresholdDebounce.CancelPending();
+        _relativeDebounce.CancelPending();
         _pendingThresholds.Clear();
         _sizeEditPending = false;
         RefreshFromProfile();
@@ -1070,6 +1072,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         await _hoverPersistDebounce.FlushAsync();
         await _sizeDebounce.FlushAsync();
         await _wheelThresholdDebounce.FlushAsync();
+        await _relativeDebounce.FlushAsync();
     }
 
     private async Task ApplySettingsChange(Action<Profile> modify)
@@ -1264,6 +1267,14 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         _skipHoverPersist = false;
         CanEditHover = _applyAction != null;
 
+        // Relative / mouse-mode sensitivity — load without triggering a persist.
+        var rel = _profile.RelativeModeSettings ?? RelativeModeSettings.GetDefaults();
+        _skipRelativePersist = true;
+        RelativeXSensitivity = Math.Clamp(Math.Round(rel.XSensitivity, 1), RelativeSensitivityMin, RelativeSensitivityMax);
+        RelativeYSensitivity = Math.Clamp(Math.Round(rel.YSensitivity, 1), RelativeSensitivityMin, RelativeSensitivityMax);
+        LinkRelativeSensitivity = Math.Abs(RelativeXSensitivity - RelativeYSensitivity) < 0.05;
+        _skipRelativePersist = false;
+
         RefreshCalibrationStatus();
     }
 
@@ -1379,7 +1390,8 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     /// Read when the editor opens, so a mode change since the row was built is not missed (#1015).</summary>
     private Func<AuxBinding, string, Task<AuxBinding?>>? AuxEditBinding => _editBinding == null
         ? null
-        : (binding, title) => _editBinding(binding, title, new BindingEditorOptions(AllowMouseAndScroll: !IsWindowsInkOutput));
+        : (binding, title) => _editBinding(binding, title,
+            new BindingEditorOptions(AllowMouse: !IsWindowsInkOutput, AllowScroll: true));
 
     private bool IsWindowsInkOutput => BindingSafety.IsWindowsInkOutput(_profile.OutputMode?.Path);
 
@@ -2418,6 +2430,75 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         TakeOutcome(await SubmitAsync(_settings), draft);
     }
 
+    // ── Relative / mouse-mode sensitivity ──────────────────────────────────────
+
+    public double RelativeSensitivityMin => 1.0;
+    public double RelativeSensitivityMax => 100.0;
+    public double RelativeSensitivityDefault => 10.0;
+
+    [ObservableProperty] private double _relativeXSensitivity = 10.0;
+    [ObservableProperty] private double _relativeYSensitivity = 10.0;
+    [ObservableProperty] private bool _linkRelativeSensitivity = true;
+
+    public string RelativeXSensitivityText => $"{RelativeXSensitivity:0.#} px/mm";
+    public string RelativeYSensitivityText => $"{RelativeYSensitivity:0.#} px/mm";
+
+    private bool _skipRelativePersist;
+    private bool _syncingRelativeSensitivity;
+    private readonly TrailingDebounce _relativeDebounce = new(350, "relative sensitivity");
+
+    partial void OnRelativeXSensitivityChanged(double value)
+    {
+        OnPropertyChanged(nameof(RelativeXSensitivityText));
+        if (_skipRelativePersist) return;
+        if (!_syncingRelativeSensitivity && LinkRelativeSensitivity)
+        {
+            _syncingRelativeSensitivity = true;
+            RelativeYSensitivity = value;
+            _syncingRelativeSensitivity = false;
+        }
+        if (!_syncingRelativeSensitivity) SchedulePersistRelativeMode();
+    }
+
+    partial void OnRelativeYSensitivityChanged(double value)
+    {
+        OnPropertyChanged(nameof(RelativeYSensitivityText));
+        if (_skipRelativePersist) return;
+        if (!_syncingRelativeSensitivity && LinkRelativeSensitivity)
+        {
+            _syncingRelativeSensitivity = true;
+            RelativeXSensitivity = value;
+            _syncingRelativeSensitivity = false;
+        }
+        if (!_syncingRelativeSensitivity) SchedulePersistRelativeMode();
+    }
+
+    partial void OnLinkRelativeSensitivityChanged(bool value)
+    {
+        if (_skipRelativePersist || !value) return;
+        if (Math.Abs(RelativeYSensitivity - RelativeXSensitivity) > 0.05)
+            RelativeYSensitivity = RelativeXSensitivity;
+    }
+
+    private void SchedulePersistRelativeMode()
+    {
+        if (_skipRelativePersist || _applyAction == null || _settings == null) return;
+        NoteDraftEdit(DraftGroup.RelativeMode);
+        _relativeDebounce.Schedule(PersistRelativeModeAsync);
+    }
+
+    private async Task PersistRelativeModeAsync()
+    {
+        DraftSubmitted(DraftGroup.RelativeMode);
+        if (_applyAction == null || _settings == null) return;
+        await ApplySettingsChange(p =>
+        {
+            var rel = p.RelativeModeSettings ??= RelativeModeSettings.GetDefaults();
+            rel.XSensitivity = (float)RelativeXSensitivity;
+            rel.YSensitivity = (float)RelativeYSensitivity;
+        });
+    }
+
     /// <summary>
     /// Close policy (#736): pending edits are <b>cancelled</b>, not flushed.
     ///
@@ -2444,6 +2525,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         _persistDebounce.Dispose();
         _sizeDebounce.Dispose();
         _hoverPersistDebounce.Dispose();
+        _relativeDebounce.Dispose();
         _mappingApplyGate.Dispose();
     }
 }

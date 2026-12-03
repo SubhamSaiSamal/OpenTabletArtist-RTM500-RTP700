@@ -35,7 +35,6 @@ public static class BindingSafety
         if (outputIsWindowsInk)
         {
             if (path == AuxKeyBinding.MouseBindingPath) return BindingHazard.MouseClickUnderWindowsInk;
-            if (path == AuxKeyBinding.MouseScrollBindingPath) return BindingHazard.ScrollUnderWindowsInk;
             return BindingHazard.None;
         }
 

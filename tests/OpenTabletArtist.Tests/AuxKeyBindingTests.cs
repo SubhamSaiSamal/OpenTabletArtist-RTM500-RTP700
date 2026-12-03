@@ -295,4 +295,29 @@ public class AuxKeyBindingTests
         Assert.Null(AuxKeyBinding.MakeScrollBinding("None"));
         Assert.Null(AuxKeyBinding.MakeScrollBinding(null));
     }
+
+    [Fact]
+    public void MakeScrollBinding_CustomSpeed_RoundTripsAndDescribesMultiplier()
+    {
+        var store = AuxKeyBinding.MakeScrollBinding("Up", 240);
+        Assert.Equal(-240, store!.Settings.First(s => s.Property == "Amount").GetValue<int>());
+
+        var parsed = AuxKeyBinding.ReadBinding(store);
+        Assert.Equal(AuxKind.Scroll, parsed!.Kind);
+        Assert.Equal("Up", parsed.Scroll);
+        Assert.Equal(240, parsed.ScrollAmount);
+        Assert.Equal("Scroll up (2×)", AuxKeyBinding.Describe(parsed));
+        Assert.Equal(new[] { "Scroll up (2×)" }, AuxKeyBinding.DescribeParts(parsed));
+    }
+
+    [Fact]
+    public void ReadBinding_ScrollWithInvertTrue_ResolvesEffectiveDirection()
+    {
+        var store = AuxKeyBinding.MakeScrollBinding("Down", 180)!;
+        store.Settings.Add(new OpenTabletDriver.Desktop.Reflection.PluginSetting("Invert", true));
+
+        var parsed = AuxKeyBinding.ReadBinding(store);
+        Assert.Equal("Up", parsed!.Scroll);
+        Assert.Equal(180, parsed.ScrollAmount);
+    }
 }

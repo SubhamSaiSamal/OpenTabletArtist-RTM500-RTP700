@@ -863,12 +863,35 @@
                                             <ContentControl Content="{Binding CounterClockwise}"
                                                             ContentTemplate="{StaticResource WheelBindingRow}" />
 
-                                            <!-- Per-direction "Sensitivity" (activation threshold) sliders were removed
-                                                 for the RC: the continuous slider is a poor fit for a setting whose only
-                                                 meaningful values are a few whole multiples of the wheel's step size, and
-                                                 it only matters once a rotation is bound. The WheelEditor plumbing
-                                                 (ClockwiseThreshold, ThresholdMin/Max/Tick, ApplyWheelThresholdAsync) is
-                                                 kept for when a better-designed control returns. See #584. -->
+                                            <Border Classes="wheelRowDivider" IsVisible="{Binding CanEdit}" />
+
+                                            <!-- Per-direction activation thresholds, snapped to whole wheel steps. -->
+                                            <StackPanel Spacing="6" Margin="0,8,0,6" IsVisible="{Binding CanEdit}">
+                                                <ctrl:LabeledSlider Label="CW step threshold" LabelWidth="120"
+                                                                    Minimum="{Binding ThresholdMin}"
+                                                                    Maximum="{Binding ThresholdMax}"
+                                                                    TickFrequency="{Binding ThresholdTick}"
+                                                                    SmallChange="{Binding ThresholdTick}"
+                                                                    LargeChange="{Binding ThresholdTick}"
+                                                                    IsSnapToTickEnabled="True"
+                                                                    Value="{Binding ClockwiseThreshold}"
+                                                                    DefaultValue="{Binding ThresholdMin}"
+                                                                    ValueTextOverride="{Binding ClockwiseThresholdText}"
+                                                                    Monospace="True" ValueWidth="136"
+                                                                    ToolTip.Tip="How far to slide/turn before a Clockwise step fires." />
+                                                <ctrl:LabeledSlider Label="CCW step threshold" LabelWidth="120"
+                                                                    Minimum="{Binding ThresholdMin}"
+                                                                    Maximum="{Binding ThresholdMax}"
+                                                                    TickFrequency="{Binding ThresholdTick}"
+                                                                    SmallChange="{Binding ThresholdTick}"
+                                                                    LargeChange="{Binding ThresholdTick}"
+                                                                    IsSnapToTickEnabled="True"
+                                                                    Value="{Binding CounterClockwiseThreshold}"
+                                                                    DefaultValue="{Binding ThresholdMin}"
+                                                                    ValueTextOverride="{Binding CounterClockwiseThresholdText}"
+                                                                    Monospace="True" ValueWidth="136"
+                                                                    ToolTip.Tip="How far to slide/turn before a Counter-clockwise step fires." />
+                                            </StackPanel>
 
                                             <!-- Wheel button(s), each its own row under a hairline. -->
                                             <ItemsControl ItemsSource="{Binding Buttons}" IsVisible="{Binding HasButtons}">

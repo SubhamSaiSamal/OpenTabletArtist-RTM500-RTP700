@@ -181,4 +181,22 @@ public class BindingEditorViewModelTests
         var vm = new BindingEditorViewModel(AuxBinding.Unbound, "x");
         Assert.Contains(vm.NumpadRows.SelectMany(r => r), c => c.Value == "KeypadEqual" && c.Display == "=");
     }
+
+    [Fact]
+    public void Scroll_CustomSpeed_PrefillsAndSavesAmount()
+    {
+        var initial = new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, "Up", 240);
+        var vm = new BindingEditorViewModel(initial, "Clockwise");
+
+        Assert.Equal(BindingEditorViewModel.ScrollTab, vm.SelectedTabIndex);
+        Assert.Equal(240, vm.ScrollAmount);
+        Assert.Contains("2×", vm.ScrollAmountText);
+
+        vm.ScrollAmount = 360;
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal(AuxKind.Scroll, vm.Result!.Kind);
+        Assert.Equal("Up", vm.Result.Scroll);
+        Assert.Equal(360, vm.Result.ScrollAmount);
+    }
 }

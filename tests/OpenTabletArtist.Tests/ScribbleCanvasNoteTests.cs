@@ -59,18 +59,17 @@ public class ScribbleCanvasNoteTests
         Assert.Equal(TestViewModel.NoTabletNote, vm.DriverDisabledNote);
     }
 
-    /// <summary>The note uses the words on the pen page's movement dropdown, not "output mode".</summary>
+    /// <summary>Connected with Relative (Mouse-like) movement: Scribble enables pointer-position mode
+    /// paired with driver pressure and tilt instead of blocking the canvas.</summary>
     [Fact]
-    public void MouseLikeMovement_NamesTheSettingAndWhereItIs()
+    public void MouseLikeMovement_EnablesScribbleUsingPointerPosition()
     {
         using var vm = Scribble(Item(Relative, detected: true));
 
-        Assert.True(vm.DriverCanvasDisabled);
-        Assert.Equal(TestViewModel.MouseLikeNote, vm.DriverDisabledNote);
-        Assert.Contains("Mouse-like", vm.DriverDisabledNote);
-        Assert.Contains("Normal (Absolute)", vm.DriverDisabledNote);
-        Assert.Contains("Basics", vm.DriverDisabledNote);
-        Assert.DoesNotContain("output mode", vm.DriverDisabledNote, StringComparison.OrdinalIgnoreCase);
+        Assert.False(vm.DriverCanvasDisabled);
+        Assert.False(vm.DriverPositioned);
+        Assert.True(vm.UsesPointerPosition);
+        Assert.Equal(string.Empty, vm.DriverDisabledNote);
     }
 
     /// <summary>Connected and already Normal, but the tablet's size is not known: a setting would not help, so
@@ -85,22 +84,24 @@ public class ScribbleCanvasNoteTests
         Assert.DoesNotContain("Mouse-like", vm.DriverDisabledNote);
     }
 
-    /// <summary>The note follows the tablet: plug it in and the "connect" note gives way to the next true one.</summary>
+    /// <summary>The canvas follows the tablet: plug it in and the "connect" note clears as pointer-position mode turns on.</summary>
     [Fact]
     public void TheNote_FollowsTheTablet_WhenItIsPluggedIn()
     {
         var data = new FakeDeviceData { Profiles = [Item(Relative, detected: false)] };
         using var vm = new TestViewModel(new NoopDebugSession(), data);
         data.RaiseDataLoaded();
+        Assert.True(vm.DriverCanvasDisabled);
         Assert.Equal(TestViewModel.NoTabletNote, vm.DriverDisabledNote);
         var changed = false;
-        vm.PropertyChanged += (_, e) => changed |= e.PropertyName == nameof(TestViewModel.DriverDisabledNote);
+        vm.PropertyChanged += (_, e) => changed |= e.PropertyName == nameof(TestViewModel.DriverCanvasDisabled);
 
         data.Profiles = [Item(Relative, detected: true)];
         data.RaiseDataLoaded();
 
-        Assert.True(changed, "the note did not announce that it changed");
-        Assert.Equal(TestViewModel.MouseLikeNote, vm.DriverDisabledNote);
+        Assert.True(changed, "DriverCanvasDisabled did not announce that it changed");
+        Assert.False(vm.DriverCanvasDisabled);
+        Assert.True(vm.UsesPointerPosition);
     }
 
     [Fact]
@@ -110,5 +111,14 @@ public class ScribbleCanvasNoteTests
 
         Assert.Equal(TestViewModel.CannotMapNote, vm.DriverDisabledNote);
         Assert.DoesNotContain("Mouse-like", vm.DriverDisabledNote);
+    }
+
+    [Fact]
+    public void WinInkRelativeMode_EnablesScribbleUsingPointerPosition()
+    {
+        using var vm = Scribble(Item(OutputModePaths.WinInkRelativeModePath, detected: true));
+
+        Assert.False(vm.DriverCanvasDisabled);
+        Assert.True(vm.UsesPointerPosition);
     }
 }

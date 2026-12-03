@@ -455,21 +455,22 @@ public partial class TestViewModel : ObservableObject, IDisposable
     /// <summary>Driver mode + an Absolute output mode we can map → paint at the mapped position.</summary>
     public bool DriverPositioned => _mapping.HasValue;
 
-    /// <summary>Driver mode but no usable Absolute mapping → canvas disabled, show the note.</summary>
-    public bool DriverCanvasDisabled => !_mapping.HasValue;
+    /// <summary>Connected tablet in Relative (Mouse-like) movement → paint at the OS pointer position using driver dynamics.</summary>
+    public bool UsesPointerPosition { get; private set; }
 
-    /// <summary>Why the canvas is off, in the words the UI itself uses. Three causes, and the note names the
-    /// one that is true: a tablet that is not connected (nothing to map), a movement choice of Mouse-like
-    /// (the PEN page's basics pivot), or neither, where the mapping could not be built for some other reason.
-    /// Saying "change the movement" to someone whose tablet is already on Normal would send them to fix a
-    /// setting that is fine.</summary>
+    /// <summary>True when neither mapped Absolute nor connected Relative movement is available → canvas disabled, show the note.</summary>
+    public bool DriverCanvasDisabled => !_mapping.HasValue && !UsesPointerPosition;
+
+    /// <summary>Why the canvas is off, in the words the UI itself uses.</summary>
     public string DriverDisabledNote
     {
         get
         {
             var detected = DetectedProfile();
             if (detected == null) return NoTabletNote;
-            if (!IsAbsoluteOutputPath(detected.Profile)) return MouseLikeNote;
+            if (UsesPointerPosition) return string.Empty;
+            if (!IsAbsoluteOutputPath(detected.Profile) && !OutputModePaths.IsRelative(detected.Profile.OutputMode?.Path))
+                return MouseLikeNote;
             return CannotMapNote;
         }
     }
@@ -499,8 +500,14 @@ public partial class TestViewModel : ObservableObject, IDisposable
     private void RecomputeMapping()
     {
         _mapping = BuildMapping();
+        var detected = DetectedProfile();
+        UsesPointerPosition = !_mapping.HasValue
+            && detected != null
+            && ActiveProfile() == detected.Profile
+            && OutputModePaths.IsRelative(detected.Profile.OutputMode?.Path);
         _desktopOrigin = DisplayMappingApplier.DesktopOrigin(DisplayEnumerator.Enumerate());
         OnPropertyChanged(nameof(DriverPositioned));
+        OnPropertyChanged(nameof(UsesPointerPosition));
         OnPropertyChanged(nameof(DriverCanvasDisabled));
         OnPropertyChanged(nameof(DriverDisabledNote));
     }

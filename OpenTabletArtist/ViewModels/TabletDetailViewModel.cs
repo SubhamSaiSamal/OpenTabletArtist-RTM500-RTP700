@@ -1515,8 +1515,9 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private void SyncTabletButtonPresets()
     {
         if (_tabletButtonPresets == null) return;
+        var current = AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
         foreach (var item in _tabletButtonPresets)
-            item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(AuxButtons, item.Preset);
+            item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(current, item.Preset);
     }
 
     private IReadOnlyList<PenButtonPresetOption>? _penButtonPresets;

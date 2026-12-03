@@ -78,13 +78,13 @@ public static class ButtonPresets
             [PenPresetSlot.Key("C", ctrl: true), PenPresetSlot.Key("V", ctrl: true), PenPresetSlot.Key("Z", ctrl: true)]),
     ];
 
-    public static bool MatchesTabletPreset(IReadOnlyList<ButtonBinding> current, TabletButtonPreset preset)
+    public static bool MatchesTabletPreset(IReadOnlyList<AuxBinding?> current, TabletButtonPreset preset)
     {
         int count = Math.Min(current.Count, preset.Buttons.Count);
         if (count == 0) return false;
         for (int i = 0; i < count; i++)
         {
-            if (current[i].IsOtherBinding || !AppScrollPresets.Matches(current[i].Applied, preset.Buttons[i]))
+            if (current[i] is not { } actual || !AppScrollPresets.Matches(actual, preset.Buttons[i]))
                 return false;
         }
         return true;

@@ -294,11 +294,11 @@ public sealed partial class WheelPairPresetOption : ObservableObject
     public string Title => Pair.Title;
     public string Summary => Pair.Summary;
     public string Description => Pair.Description;
-    public IRelayCommand<WheelPairPresetOption?> PickCommand { get; }
+    public IAsyncRelayCommand<WheelPairPresetOption?> PickCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
 
-    public WheelPairPresetOption(ScrollAppPairPreset pair, IRelayCommand<WheelPairPresetOption?> pickCommand)
+    public WheelPairPresetOption(ScrollAppPairPreset pair, IAsyncRelayCommand<WheelPairPresetOption?> pickCommand)
     {
         Pair = pair;
         PickCommand = pickCommand;

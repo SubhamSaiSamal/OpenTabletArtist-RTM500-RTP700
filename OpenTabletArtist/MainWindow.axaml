@@ -90,7 +90,7 @@
                                          BadgeTier="{Binding Badge.Tier}" BadgeCount="{Binding Badge.Count}"
                                          ToolTip.Tip="{Binding Badge.Summary}"
                                          AutomationProperties.Name="{Binding Badge.Summary}"
-                                         Content="{Binding Label, Converter={x:Static conv:LowerCaseConverter.Instance}}"
+                                         Content="{Binding Label}"
                                          IsVisible="{Binding IsVisible}"
                                          IsChecked="{Binding IsSelected, Mode=OneWay}"
                                          Command="{Binding $parent[ItemsControl].DataContext.NavigateCommand}"

@@ -54,7 +54,7 @@ public class HealthBadgeViewTests
         Assert.DoesNotContain(tab.GetVisualDescendants().OfType<PathIcon>(), i => i.IsEffectivelyVisible);
         Assert.DoesNotContain(tab.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "0" && t.IsEffectivelyVisible);
         // The word is the theme's own ("Word"): a tab that never got the nav template would still show a word.
-        Assert.Contains(tab.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "Word" && t.Text == "health" && t.IsEffectivelyVisible);
+        Assert.Contains(tab.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "Word" && t.Text == "Health" && t.IsEffectivelyVisible);
         window.Close();
     }
 
@@ -65,7 +65,7 @@ public class HealthBadgeViewTests
         var window = HarnessTests.Show(tab);
 
         var texts = tab.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-        Assert.Contains("health", texts);
+        Assert.Contains("Health", texts);
         Assert.Contains("4", texts);
 
         tab.BadgeCount = 0;
@@ -119,7 +119,7 @@ public class HealthBadgeViewTests
     private static NavTab Tab(HealthBadgeTier tier, int count) => new()
     {
         Theme = (Avalonia.Styling.ControlTheme)Avalonia.Application.Current!.FindResource("WordmarkNav")!,
-        Content = "health",
+        Content = "Health",
         BadgeTier = tier,
         BadgeCount = count,
     };

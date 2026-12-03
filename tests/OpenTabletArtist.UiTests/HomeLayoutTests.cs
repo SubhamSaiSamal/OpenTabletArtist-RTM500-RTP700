@@ -35,11 +35,11 @@ public class HomeLayoutTests
         Add(health, new HealthIssue("x", worst, "x", "", Remediation: null));
         Dispatcher.UIThread.RunJobs();
 
-        var headings = Headings(page.View, "your tablets", "about", "health", "presets", "daemon");
+        var headings = Headings(page.View, "Your Tablets", "About", "Health", "Presets", "Daemon");
 
-        Assert.True(headings["about"].Y < headings["health"].Y, "about comes before health");
-        Assert.True(headings["health"].Y < headings["presets"].Y, "health comes before presets");
-        Assert.True(headings["presets"].Y < headings["daemon"].Y, "presets come before the daemon");
+        Assert.True(headings["About"].Y < headings["Health"].Y, "about comes before health");
+        Assert.True(headings["Health"].Y < headings["Presets"].Y, "health comes before presets");
+        Assert.True(headings["Presets"].Y < headings["Daemon"].Y, "presets come before the daemon");
         page.Close();
     }
 
@@ -48,10 +48,10 @@ public class HomeLayoutTests
     {
         var page = Home(out _, out _, out _);
 
-        var headings = Headings(page.View, "your tablets", "about", "health", "presets", "daemon");
+        var headings = Headings(page.View, "Your Tablets", "About", "Health", "Presets", "Daemon");
 
-        foreach (var right in new[] { "about", "health", "presets", "daemon" })
-            Assert.True(headings[right].X > headings["your tablets"].X + 300, $"{right} is in the right-hand column");
+        foreach (var right in new[] { "About", "Health", "Presets", "Daemon" })
+            Assert.True(headings[right].X > headings["Your Tablets"].X + 300, $"{right} is in the right-hand column");
         page.Close();
     }
 
@@ -256,7 +256,7 @@ public class HomeLayoutTests
     {
         var page = Home(out _, out _, out var opened);
         var view = page.View;
-        var sections = new[] { ("health", "Open health page"), ("presets", "Open presets page"), ("daemon", "Open daemon page") };
+        var sections = new[] { ("Health", "Open health page"), ("Presets", "Open presets page"), ("Daemon", "Open daemon page") };
 
         var rights = new List<double>();
         foreach (var (heading, linkName) in sections)

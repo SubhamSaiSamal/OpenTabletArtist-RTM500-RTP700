@@ -69,7 +69,7 @@ public class ScribbleCanvasNoteTests
         Assert.Equal(TestViewModel.MouseLikeNote, vm.DriverDisabledNote);
         Assert.Contains("Mouse-like", vm.DriverDisabledNote);
         Assert.Contains("Normal (Absolute)", vm.DriverDisabledNote);
-        Assert.Contains("basics", vm.DriverDisabledNote);
+        Assert.Contains("Basics", vm.DriverDisabledNote);
         Assert.DoesNotContain("output mode", vm.DriverDisabledNote, StringComparison.OrdinalIgnoreCase);
     }
 

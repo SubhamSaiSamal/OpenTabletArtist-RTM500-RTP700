@@ -45,7 +45,7 @@
                         <Panel>
                             <StackPanel>
                                 <TextBlock x:Name="PART_Title" Classes="Display section"
-                                           Text="{TemplateBinding Title, Converter={x:Static conv:LowerCaseConverter.Instance}}"
+                                           Text="{TemplateBinding Title}"
                                            Margin="0,0,0,6"
                                            IsVisible="{TemplateBinding Title, Converter={StaticResource NonEmpty}}" />
                                 <TextBlock Text="{TemplateBinding Description}"

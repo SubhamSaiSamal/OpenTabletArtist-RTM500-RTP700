@@ -123,7 +123,7 @@
                          the second is a menu because Start, Restart and Stop are each shown on their own
                          condition and a row of them would mostly be hidden. -->
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                        <TextBlock Grid.Column="0" Classes="Display section" Text="daemon" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Classes="Display section" Text="Daemon" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Content="Open OpenTabletDriver" VerticalAlignment="Center"
                                 Command="{Binding OpenOtdUxCommand}"
                                 Theme="{StaticResource AccentButton}" Padding="14,8"
@@ -377,7 +377,7 @@
                     <c:Section MaxWidth="440" HorizontalAlignment="Left" VerticalAlignment="Top"
                                IsVisible="{Binding ShowDriverCard}">
                         <StackPanel>
-                            <TextBlock Classes="Display section" Text="OTD daemon" TextWrapping="Wrap" Margin="0,0,0,0" />
+                            <TextBlock Classes="Display section" Text="OTD Daemon" TextWrapping="Wrap" Margin="0,0,0,0" />
 
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
                                 <Button Content="{Binding InstallVersion, StringFormat='Install v{0}'}"
@@ -422,7 +422,7 @@
                         <StackPanel>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" MinWidth="0">
-                                    <TextBlock Classes="Display section" Text="system-installed daemon" TextWrapping="Wrap" Margin="0,0,0,0" />
+                                    <TextBlock Classes="Display section" Text="System-Installed Daemon" TextWrapping="Wrap" Margin="0,0,0,0" />
 
                                     <!-- property: value list -->
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14"

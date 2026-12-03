@@ -208,31 +208,31 @@
                  taking it off this row gives the pivots the full width and the page back a band of
                  vertical space. -->
             <WrapPanel Orientation="Horizontal" x:Name="TabRail" VerticalAlignment="Center">
-                <RadioButton Content="about" IsChecked="True" x:Name="AboutTab"
+                <RadioButton Content="About" IsChecked="True" x:Name="AboutTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
-                <RadioButton Content="mapping" x:Name="MappingTab"
+                <RadioButton Content="Mapping" x:Name="MappingTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1"
                              IsVisible="{Binding HasAreaMapping}" />
                 <!-- Calibration was merged into MAPPING (#252) but has since grown its own status card,
                      three density cards and backup/restore — enough to own a pivot. Gated the same as
                      MAPPING so it stays reachable in exactly the cases it used to be. -->
-                <RadioButton Content="calibration" x:Name="CalibrationTab"
+                <RadioButton Content="Calibration" x:Name="CalibrationTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1"
                              IsVisible="{Binding HasAreaMapping}" />
-                <RadioButton Content="buttons" x:Name="ButtonsTab"
+                <RadioButton Content="Buttons" x:Name="ButtonsTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
-                <RadioButton Content="touch strip" x:Name="WheelsTab"
+                <RadioButton Content="Touch Strip" x:Name="WheelsTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1"
                              IsVisible="{Binding HasWheels}" />
                 <!-- #318: Hover-limit feature hidden temporarily while its behavior is validated. The
                      pivot (and its still-present content below) is unreachable while IsVisible=False, and
                      the HoverFilter plugin is neutered so it has no effect. Set IsVisible back to True
                      (and flip HoverFilter.LimiterEnabled) to restore. -->
-                <RadioButton Content="hover" x:Name="HoverTab" IsVisible="False"
+                <RadioButton Content="Hover" x:Name="HoverTab" IsVisible="False"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
                 <!-- JSON is a developer-only view, hidden unless enabled on Settings → Developer. (Filters moved to
                      the Advanced page, #1049.) -->
-                <RadioButton Content="json" x:Name="JsonTab"
+                <RadioButton Content="JSON" x:Name="JsonTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1"
                              IsVisible="{Binding ShowJsonTab}" />
             </WrapPanel>
@@ -249,7 +249,7 @@
                 <StackPanel Grid.Column="0">
                 <ctrl:Section>
                     <StackPanel>
-                        <TextBlock Text="model" Classes="Display section" Margin="0,0,0,0" />
+                        <TextBlock Text="Model" Classes="Display section" Margin="0,0,0,0" />
                         <!-- Spec rows; each is included by the VM only when the value is known. -->
                         <ItemsControl ItemsSource="{Binding TabletFacts}" Margin="0,6,0,0"
                                       IsVisible="{Binding HasTabletFacts}">
@@ -278,7 +278,7 @@
                      "connect this tablet" line. -->
                 <ctrl:Section Margin="0,20,0,0" IsVisible="{Binding HasActiveAreaFacts}">
                     <StackPanel>
-                        <TextBlock Text="active area" Classes="Display section" Margin="0,0,0,0" />
+                        <TextBlock Text="Active Area" Classes="Display section" Margin="0,0,0,0" />
                         <ItemsControl ItemsSource="{Binding ActiveAreaFacts}" Margin="0,6,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -346,7 +346,7 @@
                 <StackPanel Grid.Column="2" VerticalAlignment="Top">
                 <ctrl:Section IsVisible="{Binding HasTabletFeatures}">
                     <StackPanel>
-                        <TextBlock Text="features" Classes="Display section" Margin="0,0,0,0" />
+                        <TextBlock Text="Features" Classes="Display section" Margin="0,0,0,0" />
                         <ItemsControl ItemsSource="{Binding TabletFeatures}" Margin="0,6,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -581,7 +581,7 @@
                      Display.section, lower-case. The state below it is the answer this tab exists to give,
                      so it takes the prominent content treatment (CardTitle) rather than a second heading:
                      two lines at TypeSectionSize stacked would read as two headings and neither as content. -->
-                <TextBlock Classes="Display section" Text="this tablet" Margin="0,0,0,6" />
+                <TextBlock Classes="Display section" Text="This Tablet" Margin="0,0,0,6" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="0,0,0,14">
                     <StackPanel Grid.Column="0" MinWidth="0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding CalibrationStateHeadline}" Classes="CardTitle"
@@ -719,7 +719,7 @@
 
             <!-- What calibration is, for anyone who opened this tab unsure whether they need it. -->
             <StackPanel Width="300" VerticalAlignment="Top" IsVisible="{Binding CanCalibrate}">
-                <TextBlock Classes="Display section" Text="about calibration" Margin="0,0,0,8" />
+                <TextBlock Classes="Display section" Text="About Calibration" Margin="0,0,0,8" />
                 <StackPanel Spacing="10">
                     <TextBlock TextWrapping="Wrap"
                                Text="On some pen displays the pointer lands slightly away from the nib. Calibration measures that offset by asking you to hold the pen on a few targets, then corrects for it." />
@@ -844,7 +844,7 @@
             <!-- What express keys are, for anyone who opened this tab unsure. Hidden when the tablet has
                  none: explaining keys you do not have is noise. -->
             <StackPanel Width="300" VerticalAlignment="Top" IsVisible="{Binding !NoAuxButtons}">
-                <TextBlock Classes="Display section" Text="about buttons" Margin="0,0,0,8" />
+                <TextBlock Classes="Display section" Text="About Buttons" Margin="0,0,0,8" />
                 <StackPanel Spacing="10">
                     <TextBlock TextWrapping="Wrap"
                                Text="The keys on the tablet itself, not on the pen. Each one can hold a keyboard shortcut, a mouse button or a scroll, and they belong to this tablet's profile." />
@@ -1020,7 +1020,7 @@
             <!-- What a wheel binding is. Always shown: the pivot itself is hidden when the tablet
                  reports no wheel, so reaching this tab means there is one. -->
             <StackPanel Width="300" VerticalAlignment="Top">
-                <TextBlock Classes="Display section" Text="about touch strip" Margin="0,0,0,8" />
+                <TextBlock Classes="Display section" Text="About Touch Strip" Margin="0,0,0,8" />
                 <StackPanel Spacing="10">
                     <TextBlock TextWrapping="Wrap"
                                Text="A touch strip, scrollbar or dial on the tablet. Sliding down and sliding up are bound separately, or you can apply a matching pair under App Presets in one click." />

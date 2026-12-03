@@ -9,7 +9,7 @@
          the page-level split lives in TwoColumnSectionView, not here. Width comes from that column. -->
     <StackPanel>
         <!-- The heading shows whether or not there are conflicts, so the column is never headless. -->
-        <TextBlock Text="conflicting drivers detected" Classes="Display section" />
+        <TextBlock Text="Conflicting Drivers Detected" Classes="Display section" />
 
         <!-- Detected conflicting drivers — one card each, with the full daemon message (#245). -->
         <ItemsControl ItemsSource="{Binding Conflicts.Drivers}" IsVisible="{Binding Conflicts.HasConflicts}">

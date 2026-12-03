@@ -67,12 +67,12 @@ public partial class SettingsViewModel : ObservableObject
         var drivers = new TwoColumnSectionViewModel(new object[] { driverCleanup }, new object[] { vmulti });
         var tabs = new SettingsTabItem[]
         {
-            new("PRESETS", SettingsTab.Presets, presets),
-            new("HOTKEYS", SettingsTab.Hotkeys, hotkeys),
-            new("THEME", SettingsTab.Theme, theme),
-            new("SYSTEM", SettingsTab.System, system),
-            new("DRIVERS", SettingsTab.Drivers, drivers),
-            new("DEV", SettingsTab.Developer, developer),
+            new("Presets", SettingsTab.Presets, presets),
+            new("Hotkeys", SettingsTab.Hotkeys, hotkeys),
+            new("Theme", SettingsTab.Theme, theme),
+            new("System", SettingsTab.System, system),
+            new("Drivers", SettingsTab.Drivers, drivers),
+            new("Dev", SettingsTab.Developer, developer),
         }.Where(t => TabAppliesToOs(t.Tab, OperatingSystem.IsWindows(), OperatingSystem.IsLinux())).ToArray();
         Tabs = tabs;
         _allTabs = tabs;

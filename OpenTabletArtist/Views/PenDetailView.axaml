@@ -48,15 +48,15 @@
                      diagram, movement, pressing and the input opt-outs in four columns) because those are
                      separate jobs, and the buttons column with its diagram was the odd one out. -->
                 <WrapPanel Orientation="Horizontal" x:Name="TabRail" VerticalAlignment="Center">
-                    <RadioButton Content="basics" IsChecked="True" x:Name="MovementTab"
+                    <RadioButton Content="Basics" IsChecked="True" x:Name="MovementTab"
                                  Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
                     <!-- The pressure tab (formerly "dynamics") — pressure curve + pressure smoothing. Moved
                          here from the tablet page (#pen-dynamics-move); x:Name kept for the code-behind. -->
-                    <RadioButton Content="pressure" x:Name="DynamicsTab"
+                    <RadioButton Content="Pressure" x:Name="DynamicsTab"
                                  Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
-                    <RadioButton Content="tilt" x:Name="TiltTab"
+                    <RadioButton Content="Tilt" x:Name="TiltTab"
                                  Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
-                    <RadioButton Content="buttons" x:Name="ButtonsTab"
+                    <RadioButton Content="Buttons" x:Name="ButtonsTab"
                                  IsVisible="{Binding HasPenButtons}"
                                  Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
                 </WrapPanel>
@@ -78,7 +78,7 @@
                 <!-- 1 — the tip: Default action or Disabled. -->
                 <StackPanel Width="240" Spacing="20" VerticalAlignment="Top">
                     <StackPanel>
-                        <TextBlock Text="tip" Classes="Display section" />
+                        <TextBlock Text="Tip" Classes="Display section" />
                         <views:PenSwitchCard DataContext="{Binding PenTipRow}" Margin="0,12,0,0" />
                     </StackPanel>
                 </StackPanel>
@@ -86,7 +86,7 @@
                 <!-- 2 — the eraser. -->
                 <StackPanel Width="240" Spacing="20" VerticalAlignment="Top">
                     <StackPanel>
-                        <TextBlock Text="eraser" Classes="Display section" />
+                        <TextBlock Text="Eraser" Classes="Display section" />
                         <views:PenSwitchCard DataContext="{Binding PenEraserRow}" Margin="0,12,0,0" />
                     </StackPanel>
 
@@ -98,7 +98,7 @@
 
                 <!-- 3 — movement (the choice, then position smoothing), then pressing. -->
                 <StackPanel Width="320" VerticalAlignment="Top">
-                    <TextBlock Text="movement" Classes="Display section" />
+                    <TextBlock Text="Movement" Classes="Display section" />
 
                     <!-- A dropdown, not radios: each option carries a MUTED explanation under its title in the
                          open list; the closed box shows just the name.
@@ -130,7 +130,7 @@
                     <StackPanel IsVisible="{Binding CanDisableWindowsInk}">
                         <!-- The heading style carries only a bottom margin; the gap above is the slider's to the
                              movement choice, 20, so the same here. -->
-                        <TextBlock Text="pressing" Classes="Display section" Margin="0,20,0,6" />
+                        <TextBlock Text="Pressing" Classes="Display section" Margin="0,20,0,6" />
                         <ComboBox Margin="0,12,0,0" HorizontalAlignment="Stretch"
                                   ItemsSource="{Binding PressModeOptions}"
                                   SelectedItem="{Binding SelectedPressMode, Mode=TwoWay}"
@@ -153,7 +153,7 @@
 
                     <!-- Mouse-like (Relative) cursor speed, shown when Relative movement mode is active. -->
                     <StackPanel IsVisible="{Binding IsRelativeOutputMode}" Margin="0,20,0,0" Spacing="8">
-                        <TextBlock Text="mouse speed" Classes="Display section" />
+                        <TextBlock Text="Mouse Speed" Classes="Display section" />
                         <TextBlock Text="QUICK PRESETS" Classes="SectionLabel" Margin="0,2,0,0" />
                         <ItemsControl ItemsSource="{Binding RelativeSensitivityPresets}">
                             <ItemsControl.ItemsPanel>
@@ -218,7 +218,7 @@
 
             <!-- 1 — the Enabled / Disabled choice. -->
             <StackPanel Width="240" VerticalAlignment="Top">
-                <TextBlock Text="tilt" Classes="Display section" />
+                <TextBlock Text="Tilt" Classes="Display section" />
                 <c:Section Margin="0,12,0,0" HorizontalAlignment="Left" Width="240">
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="12" IsEnabled="{Binding PressureAndTiltAvailable}">
@@ -242,7 +242,7 @@
                  move even with tilt disabled): which way it leans, seen from above, and how far it is tipped
                  over, seen from the side. The stream runs while this tab is showing (PenDetailView). -->
             <StackPanel Width="260" VerticalAlignment="Top">
-                <TextBlock Text="azimuth" Classes="Display section" />
+                <TextBlock Text="Azimuth" Classes="Display section" />
                 <TextBlock Text="Which way the pen leans, seen from above." TextWrapping="Wrap" Margin="0,6,0,0"
                            Foreground="{DynamicResource TextMutedBrush}" />
                 <c:Section Padding="12,10" Margin="0,12,0,0">
@@ -259,7 +259,7 @@
             </StackPanel>
 
             <StackPanel Width="260" VerticalAlignment="Top">
-                <TextBlock Text="altitude" Classes="Display section" />
+                <TextBlock Text="Altitude" Classes="Display section" />
                 <TextBlock Text="How far the pen is tipped over, seen from the side." TextWrapping="Wrap"
                            Margin="0,6,0,0" Foreground="{DynamicResource TextMutedBrush}" />
                 <c:Section Padding="12,10" Margin="0,12,0,0">

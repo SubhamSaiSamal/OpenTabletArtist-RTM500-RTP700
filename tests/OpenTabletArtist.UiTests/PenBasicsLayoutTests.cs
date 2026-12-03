@@ -38,9 +38,9 @@ public class PenBasicsLayoutTests
     {
         var (window, view) = Page();
         var order = view.GetVisualDescendants().ToList();
-        int movement = order.IndexOf(Heading(view, "movement"));
+        int movement = order.IndexOf(Heading(view, "Movement"));
         int slider = order.IndexOf(PositionSmoothing(view));
-        int pressing = order.IndexOf(Heading(view, "pressing"));
+        int pressing = order.IndexOf(Heading(view, "Pressing"));
 
         Assert.True(movement >= 0 && slider >= 0 && pressing >= 0);
         Assert.True(movement < slider, "position smoothing should come after the movement heading");
@@ -52,9 +52,9 @@ public class PenBasicsLayoutTests
     public void PositionSmoothing_SharesTheMovementColumn()
     {
         var (window, view) = Page();
-        var column = Heading(view, "movement").GetVisualAncestors().OfType<StackPanel>().First();
+        var column = Heading(view, "Movement").GetVisualAncestors().OfType<StackPanel>().First();
         Assert.Contains(PositionSmoothing(view), column.GetVisualDescendants());
-        Assert.Contains(Heading(view, "pressing"), column.GetVisualDescendants());
+        Assert.Contains(Heading(view, "Pressing"), column.GetVisualDescendants());
         window.Close();
     }
 
@@ -64,7 +64,7 @@ public class PenBasicsLayoutTests
     {
         var (window, view) = Page();
         var slider = PositionSmoothing(view);
-        var heading = Heading(view, "pressing");
+        var heading = Heading(view, "Pressing");
         var sliderBottom = slider.TranslatePoint(new Point(0, slider.Bounds.Height), view)!.Value.Y;
         var headingTop = heading.TranslatePoint(new Point(0, 0), view)!.Value.Y;
 

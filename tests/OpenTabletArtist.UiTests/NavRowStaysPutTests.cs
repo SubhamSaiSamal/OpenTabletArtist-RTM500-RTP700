@@ -75,7 +75,7 @@ public class NavRowStaysPutTests
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Bottom,
         };
-        foreach (var label in new[] { "home", "tablet", "pen", "settings", "advanced" })
+        foreach (var label in new[] { "Home", "Tablet", "Pen", "Settings", "Advanced" })
             wordmarks.Children.Add(new NavTab
             {
                 Content = label,

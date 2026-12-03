@@ -27,7 +27,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <RadioButton Theme="{StaticResource PivotTab}" GroupName="Pivots"
-                                     Content="{Binding Label, Converter={x:Static conv:LowerCaseConverter.Instance}}"
+                                     Content="{Binding Label}"
                                      IsVisible="{Binding IsVisible}"
                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
                                      Command="{Binding $parent[ItemsControl].DataContext.SelectTabCommand}"

@@ -120,7 +120,7 @@
                            IsVisible="{Binding ShowSakuraBackground}">
 
                     <StackPanel Width="260">
-                        <TextBlock Classes="Display section" Text="backdrop" />
+                        <TextBlock Classes="Display section" Text="Backdrop" />
                         <TextBlock Text="Sakura and Dark Sakura keep their own."
                                    Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
                                    Margin="0,0,0,10" />

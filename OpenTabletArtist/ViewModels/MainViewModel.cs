@@ -307,14 +307,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // The whole top-level nav as one ordered list (Zune Phase 0.2). Presets live in
         // SETTINGS tabs (#571). Selection is synced in OnCurrentPageChanged. TABLET's page carries a
         // placeholder when no tablet is known; SETTINGS + ADVANCED each open a tabbed page.
-        NavSections.Add(new NavLeafViewModel("HOME", Dashboard));
-        NavSections.Add(new NavLeafViewModel("TABLET", TabletPage));
-        NavSections.Add(new NavLeafViewModel("PEN", PenPage));
-        NavSections.Add(new NavLeafViewModel("SCRIBBLE", Test));
-        NavSections.Add(new NavLeafViewModel("SETTINGS", Settings));
-        NavSections.Add(new NavLeafViewModel("ADVANCED", Advanced));
+        NavSections.Add(new NavLeafViewModel("Home", Dashboard));
+        NavSections.Add(new NavLeafViewModel("Tablet", TabletPage));
+        NavSections.Add(new NavLeafViewModel("Pen", PenPage));
+        NavSections.Add(new NavLeafViewModel("Scribble", Test));
+        NavSections.Add(new NavLeafViewModel("Settings", Settings));
+        NavSections.Add(new NavLeafViewModel("Advanced", Advanced));
         // HEALTH sits right-most: it is a status indicator (badge) rather than a place you configure.
-        NavSections.Add(new NavLeafViewModel("HEALTH", HealthPage, badge: HealthBadge));
+        NavSections.Add(new NavLeafViewModel("Health", HealthPage, badge: HealthBadge));
 
         // Keep the TABLET + PEN switchers pointed at the app-wide active tablet, so all three tablet
         // switchers (incl. SCRIBBLE, which drives it directly) stay linked when it changes from anywhere

@@ -64,12 +64,12 @@ public partial class AdvancedViewModel : ObservableObject
         // by OS at all.
         var tabs = new AdvancedTabItem[]
         {
-            new("DAEMON", AdvancedTab.Daemon, daemon),
-            new("CONSOLE", AdvancedTab.Console, log),
-            new("CONFIGS", AdvancedTab.CustomTabletConfigs, configs),
-            new("DIAGNOSTICS", AdvancedTab.Diagnostics, diagnostics),
-            new("FILTERS", AdvancedTab.Filters, filters),
-            new("PLUGINS", AdvancedTab.Plugins, plugins),
+            new("Daemon", AdvancedTab.Daemon, daemon),
+            new("Console", AdvancedTab.Console, log),
+            new("Configs", AdvancedTab.CustomTabletConfigs, configs),
+            new("Diagnostics", AdvancedTab.Diagnostics, diagnostics),
+            new("Filters", AdvancedTab.Filters, filters),
+            new("Plugins", AdvancedTab.Plugins, plugins),
         };
         Tabs = tabs;
         _allTabs = tabs;

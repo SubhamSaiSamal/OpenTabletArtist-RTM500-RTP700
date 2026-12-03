@@ -64,7 +64,7 @@ public class PenTabsTests
     {
         var (window, view) = Page(Vm(WinInkAbsolute));
 
-        Assert.Equal(new[] { "basics", "pressure", "tilt", "buttons" }, TabNames(view));
+        Assert.Equal(new[] { "Basics", "Pressure", "Tilt", "Buttons" }, TabNames(view));
         Assert.True(view.FindControl<RadioButton>("MovementTab")!.IsChecked);
         window.Close();
     }
@@ -74,7 +74,7 @@ public class PenTabsTests
     {
         var (window, view) = Page(Vm(WinInkAbsolute, penButtons: 0));
 
-        Assert.Equal(new[] { "basics", "pressure", "tilt" }, TabNames(view));
+        Assert.Equal(new[] { "Basics", "Pressure", "Tilt" }, TabNames(view));
         window.Close();
     }
 
@@ -86,13 +86,13 @@ public class PenTabsTests
         Assert.Equal(2, Visible<PenSwitchCard>(view).Count());   // the tip's and the eraser's
         Assert.Empty(Visible<PenButtonCard>(view));
         var headings = Visible<TextBlock>(view).Where(t => t.Classes.Contains("section")).Select(t => t.Text).ToList();
-        Assert.Contains("tip", headings);
-        Assert.Contains("eraser", headings);
+        Assert.Contains("Tip", headings);
+        Assert.Contains("Eraser", headings);
         Assert.DoesNotContain("tip and eraser", headings);      // two sections now, one for each
-        Assert.Contains("movement", headings);
-        Assert.DoesNotContain("tilt", headings);                // tilt has its own tab
+        Assert.Contains("Movement", headings);
+        Assert.DoesNotContain("Tilt", headings);                // tilt has its own tab
         Assert.DoesNotContain("pen input", headings);
-        if (OperatingSystem.IsWindows()) Assert.Contains("pressing", headings);
+        if (OperatingSystem.IsWindows()) Assert.Contains("Pressing", headings);
         window.Close();
     }
 
@@ -113,7 +113,7 @@ public class PenTabsTests
 
         var tip = Card(view, "PEN TIP");
 
-        Assert.True(Top(view, Heading(view, "tip")) < Top(view, tip), "the tip card is under the tip heading");
+        Assert.True(Top(view, Heading(view, "Tip")) < Top(view, tip), "the tip card is under the tip heading");
         Assert.Equal(new[] { "Default action", "Disabled" }, PenButtonCardTests.Segments(tip).Keys.ToArray());
         Assert.Equal(new[] { "Default action" }, PenButtonCardTests.Lit(tip));
         Assert.DoesNotContain(Visible<ToggleSetting>(view), t => t.Label == "Disable pen tip");
@@ -127,7 +127,7 @@ public class PenTabsTests
     {
         var (window, view) = Page(Vm(WinInkAbsolute));
 
-        foreach (var (heading, label) in new[] { ("tip", "PEN TIP"), ("eraser", "ERASER") })
+        foreach (var (heading, label) in new[] { ("Tip", "PEN TIP"), ("Eraser", "ERASER") })
         {
             var bar = PenButtonCardTests.Segments(Card(view, label))["Default action"];
             Assert.Equal(Left(view, Heading(view, heading)), Left(view, bar), 1);
@@ -170,7 +170,7 @@ public class PenTabsTests
 
         var bar = TiltSegments(view)["Enabled"];
 
-        Assert.Equal(Left(view, Heading(view, "tilt")), Left(view, bar), 1);
+        Assert.Equal(Left(view, Heading(view, "Tilt")), Left(view, bar), 1);
         window.Close();
     }
 
@@ -186,13 +186,13 @@ public class PenTabsTests
 
         double Left(Visual c) => c.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.X;
 
-        double tip = Left(Heading(view, "tip"));
-        double movement = Left(Heading(view, "movement"));
-        double eraser = Left(Heading(view, "eraser"));
+        double tip = Left(Heading(view, "Tip"));
+        double movement = Left(Heading(view, "Movement"));
+        double eraser = Left(Heading(view, "Eraser"));
 
         Assert.True(tip < eraser, "the eraser is the second column, right of the tip");
         Assert.True(eraser < movement, "movement is the third column, right of the eraser");
-        Assert.Equal(Top(view, Heading(view, "tip")), Top(view, Heading(view, "eraser")), 1);
+        Assert.Equal(Top(view, Heading(view, "Tip")), Top(view, Heading(view, "Eraser")), 1);
         window.Close();
     }
 
@@ -231,7 +231,7 @@ public class PenTabsTests
     {
         var (window, view) = Page(Vm(WinInkAbsolute));
 
-        Assert.True(Top(view, Heading(view, "eraser")) < Top(view, Card(view, "ERASER")));
+        Assert.True(Top(view, Heading(view, "Eraser")) < Top(view, Card(view, "ERASER")));
         window.Close();
     }
 
@@ -264,7 +264,7 @@ public class PenTabsTests
         Assert.Equal(3, Visible<PenButtonCard>(view).Count());
         Assert.Empty(Visible<PenSwitchCard>(view));
         Assert.NotEmpty(Visible<PenButtonsDiagram>(view));          // the pen picture
-        Assert.DoesNotContain(Visible<TextBlock>(view), t => t.Text == "movement");
+        Assert.DoesNotContain(Visible<TextBlock>(view), t => t.Text == "Movement");
         window.Close();
     }
 
@@ -356,7 +356,7 @@ public class PenTabsTests
 
         Assert.Equal(new[] { "Enabled", "Disabled" }, segments.Keys.ToArray());
         Assert.Equal(new[] { "Enabled" }, segments.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToArray());
-        Assert.Contains(Visible<TextBlock>(view), t => t.Text == "tilt");
+        Assert.Contains(Visible<TextBlock>(view), t => t.Text == "Tilt");
         Assert.DoesNotContain(Visible<ToggleSetting>(view), t => t.Label == "Disable tilt");
         window.Close();
     }
@@ -369,8 +369,8 @@ public class PenTabsTests
         Select(view, "TiltTab");
 
         var headings = Visible<TextBlock>(view).Where(t => t.Classes.Contains("section")).Select(t => t.Text).ToList();
-        Assert.Contains("azimuth", headings);
-        Assert.Contains("altitude", headings);
+        Assert.Contains("Azimuth", headings);
+        Assert.Contains("Altitude", headings);
         var above = Visible<TiltAzimuthDiagram>(view).Single();
         var side = Visible<TiltAltitudeDiagram>(view).Single();
         Assert.Null(above.Azimuth);                             // no pen yet: nothing drawn but the dials
@@ -631,7 +631,7 @@ public class PenTabsTests
 
         var notice = view.GetVisualDescendants().OfType<TextBlock>()
             .Single(t => t.Text == "Output mode needs to use Windows Ink for pressure and tilt to work");
-        var pressing = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "pressing");
+        var pressing = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Pressing");
 
         // Same panel as the Pressing heading, which is inside the column that holds the Pressing dropdown.
         Assert.Same(pressing.GetVisualParent(), notice.GetVisualParent());

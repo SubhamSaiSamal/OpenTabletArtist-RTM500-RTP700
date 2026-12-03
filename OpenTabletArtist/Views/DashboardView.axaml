@@ -118,7 +118,7 @@
             <!-- YOUR TABLETS: the former standalone Tablets page, merged into Home (#317). Each row opens
                  the tablet page and carries detection timing + specs. One flat list, plugged-in tablets first
                  and the remembered ones below them. -->
-            <TextBlock Text="your tablets" Classes="Display" Margin="0,0,0,12" />
+            <TextBlock Text="Your Tablets" Classes="Display" Margin="0,0,0,12" />
 
             <!-- Tablets are known but none is plugged in: say so rather than show an empty list. -->
             <StackPanel Spacing="4" Margin="0,0,0,12" IsVisible="{Binding TabletsOverview.ShowNoneConnected}">
@@ -160,7 +160,7 @@
                  a plain card that says so. -->
             <StackPanel>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                <TextBlock Text="health" Classes="Display section" />
+                <TextBlock Text="Health" Classes="Display section" />
                 <Button Grid.Column="1" Classes="sectionLink" Command="{Binding OpenHealthCommand}"
                         AutomationProperties.Name="Open health page" ToolTip.Tip="Open the Health page">
                     <StackPanel Orientation="Horizontal" Spacing="2">
@@ -238,7 +238,7 @@
                  call the Presets page, the tray and the hotkeys make, including the question about unsaved
                  edits, so nothing here can replace settings those routes would have asked about. -->
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                <TextBlock Text="presets" Classes="Display section" />
+                <TextBlock Text="Presets" Classes="Display section" />
                 <Button Grid.Column="1" Classes="sectionLink" Command="{Binding OpenPresetsCommand}"
                         AutomationProperties.Name="Open presets page" ToolTip.Tip="Open the Presets page">
                     <StackPanel Orientation="Horizontal" Spacing="2">
@@ -290,7 +290,7 @@
                  the controls, is the link in the heading. -->
             <StackPanel>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                <TextBlock Text="daemon" Classes="Display section" />
+                <TextBlock Text="Daemon" Classes="Display section" />
                 <Button Grid.Column="1" Classes="sectionLink" Command="{Binding Daemon.OpenDaemonPageCommand}"
                         AutomationProperties.Name="Open daemon page" ToolTip.Tip="Open the Daemon page">
                     <StackPanel Orientation="Horizontal" Spacing="2">

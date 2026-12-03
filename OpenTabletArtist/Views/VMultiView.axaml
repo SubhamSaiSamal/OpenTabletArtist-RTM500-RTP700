@@ -10,7 +10,7 @@
         <c:Section>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" MinWidth="0" VerticalAlignment="Center">
-                    <TextBlock Classes="Display section" Text="vmulti driver" TextWrapping="Wrap" Margin="0,0,0,0" />
+                    <TextBlock Classes="Display section" Text="VMulti Driver" TextWrapping="Wrap" Margin="0,0,0,0" />
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                         <TextBlock Text="{Binding VmultiMessage}"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />

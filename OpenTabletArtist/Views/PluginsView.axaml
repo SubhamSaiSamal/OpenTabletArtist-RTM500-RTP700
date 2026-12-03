@@ -24,7 +24,7 @@
              small toolbar and left each action to a tooltip to explain. -->
         <c:Section>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <TextBlock Grid.Column="0" Text="installed plugins" Classes="Display section"
+                <TextBlock Grid.Column="0" Text="Installed Plugins" Classes="Display section"
                            VerticalAlignment="Center" />
                 <c:IconButton Grid.Column="1" VerticalAlignment="Top"
                               Icon="{StaticResource IconDotsHorizontal}"

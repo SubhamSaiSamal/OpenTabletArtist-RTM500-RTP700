@@ -89,8 +89,8 @@ public class FiltersTabViewTests
             var tabs = view.GetVisualDescendants().OfType<RadioButton>()
                 .Where(r => r.IsEffectivelyVisible).Select(r => r.Content as string).ToList();
 
-            Assert.DoesNotContain("filters", tabs);
-            Assert.Contains("json", tabs);   // the JSON tab is a separate switch, and is on here, so it stays
+            Assert.DoesNotContain("Filters", tabs);
+            Assert.Contains("JSON", tabs);   // the JSON tab is a separate switch, and is on here, so it stays
             window.Close();
         }
         finally

@@ -477,7 +477,7 @@ public partial class TestViewModel : ObservableObject, IDisposable
     public const string NoTabletNote = "Connect your tablet to draw here.";
 
     public const string MouseLikeNote =
-        "You've chosen Mouse-like (Relative) movement. On the Pen page, under basics, change movement to " +
+        "You've chosen Mouse-like (Relative) movement. On the Pen page, under Basics, change movement to " +
         "Normal (Absolute) to draw here.";
 
     public const string CannotMapNote = "Can't draw here yet. Try unplugging and reconnecting the tablet.";

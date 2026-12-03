@@ -216,7 +216,7 @@ public class BindingEditorViewModelTests
 
         Assert.True(vm.CanSave);
         Assert.True(brushLarger.IsSelected);
-        Assert.Equal("]", vm.ScrollPreviewText);
+        Assert.Equal("RightBracket", vm.ScrollPreviewText);
         vm.SaveCommand.Execute(null);
         Assert.Equal(AuxKind.Keyboard, vm.Result!.Kind);
         Assert.Equal("RightBracket", vm.Result.Combo.Key);

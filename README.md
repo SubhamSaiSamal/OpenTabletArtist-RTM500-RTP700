@@ -1,10 +1,14 @@
-# OpenTabletArtist
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="OpenTabletArtist RTM-500 & RTP-700 Banner" width="760" />
+</p>
 
-An alternative desktop experience for [OpenTabletDriver](https://opentabletdriver.net/) (built on .NET 10 + Avalonia), shipping a patched OpenTabletDriver daemon, custom Pen Dynamics, per-app presets, and a live pen tester for **Windows** and **Linux (Gentoo / X11 / Wayland)**.
+# OpenTabletArtist (Huion RTM-500 & RTP-700)
+
+An alternative desktop experience for [OpenTabletDriver](https://opentabletdriver.net/) (built on .NET 10 + Avalonia), shipping a patched [OpenTabletDriver-RTM500-RTP700](https://github.com/somewhat69/OpenTabletDriver-RTM500-RTP700) daemon, custom Pen Dynamics, per-app presets, and a live pen tester for **Windows** and **Linux (Gentoo / X11 / Wayland)**.
 
 ## Downloads
 
-Download the latest release from [GitHub Releases](https://github.com/somewhat69/ota-pers/releases):
+Download the latest release from [GitHub Releases](https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases):
 
 - **Windows (`win-x64` `.zip`):** single-file app + bundled OpenTabletDriver Daemon & WPF UX, offline `VoiDPlugins.WindowsInk`, SHA-256 verified `VMulti` installer, and `OpenTabletArtist.Dynamics`. Requires the `.NET 10` runtime.
 - **Linux / Gentoo (`linux-x64` `.tar.gz`):** self-contained single-file app + patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, OpenRC/systemd udev installer (`udev/install-udev.sh`), and `README-GENTOO.md`. **No `.NET 10` runtime install required.**

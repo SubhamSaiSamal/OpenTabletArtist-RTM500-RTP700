@@ -11,7 +11,7 @@ An alternative desktop experience for [OpenTabletDriver](https://opentabletdrive
 Download the latest release from [GitHub Releases](https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases):
 
 - **Windows (`win-x64` `.zip`):** single-file app + bundled OpenTabletDriver Daemon & WPF UX, offline `VoiDPlugins.WindowsInk`, SHA-256 verified `VMulti` installer, and `OpenTabletArtist.Dynamics`. Requires the `.NET 10` runtime.
-- **Linux / Gentoo (`linux-x64` `.tar.gz`):** self-contained single-file app + patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, OpenRC/systemd udev installer (`udev/install-udev.sh`), and `README-GENTOO.md`. **No `.NET 10` runtime install required.**
+- **Linux / Gentoo (`linux-x64` & `linux-arm64` `.tar.gz`):** self-contained single-file app (`x86_64` and `aarch64`) + patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, OpenRC/systemd udev installer (`udev/install-udev.sh`), and `README-GENTOO.md`. **No `.NET 10` runtime install required.**
 
 ## Features
 
@@ -47,10 +47,10 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 
 ## Gentoo / Linux Setup
 
-See [Gentoo Linux Setup Guide](docs/user/GENTOO.md) (`README-GENTOO.md` inside the `linux-x64` tarball) for kernel options (`uinput`, `hidraw`, `hid_uclogic=m`), shared Portage libraries, and running:
+See [Gentoo Linux Setup Guide](docs/user/GENTOO.md) (`README-GENTOO.md` inside the Linux tarballs) for kernel options (`uinput`, `hidraw`, `hid_uclogic=m`), shared Portage libraries, and running:
 
 ```sh
-tar -xzf OpenTabletArtist-*-linux-x64.tar.gz
+tar -xzf OpenTabletArtist-*-linux-*.tar.gz
 cd OpenTabletArtist
 sudo ./udev/install-udev.sh --blacklist-uclogic
 ./OpenTabletArtist

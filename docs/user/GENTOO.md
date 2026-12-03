@@ -1,6 +1,6 @@
 # Gentoo Linux Setup Guide (Huion RTP-700 / RTM-500)
 
-The `linux-x64` release archive is **self-contained** — you do **not** need to emerge `.NET 10`.
+The `linux-x64` (`x86_64`) and `linux-arm64` (`aarch64`) release archives are **self-contained** — you do **not** need to emerge `.NET 10`.
 
 ## 1. Kernel Requirements
 
@@ -29,7 +29,7 @@ If you run a pure **Wayland** compositor (Sway / Hyprland / River / Plasma Wayla
 ## 3. Extract & Install udev Rules
 
 ```sh
-tar -xzf OpenTabletArtist-*-linux-x64.tar.gz
+tar -xzf OpenTabletArtist-*-linux-*.tar.gz
 cd OpenTabletArtist
 sudo ./udev/install-udev.sh --blacklist-uclogic
 ```

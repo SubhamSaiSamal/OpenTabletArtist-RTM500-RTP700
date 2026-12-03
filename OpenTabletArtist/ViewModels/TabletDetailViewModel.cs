@@ -1479,13 +1479,41 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         });
     }
 
-    // ── Tablet & Pen Button Default Presets ─────────────────────────────────────
+    // ── Tablet & Pen Button Default Presets (grouped by app) ────────────────────
+
+    private string _selectedTabletButtonAppKey = ButtonPresets.Apps[0].Key;
+    private string _selectedPenButtonAppKey = ButtonPresets.Apps[0].Key;
+
+    private IReadOnlyList<ButtonAppTabOption>? _tabletButtonAppTabs;
+    public IReadOnlyList<ButtonAppTabOption> TabletButtonAppTabs =>
+        _tabletButtonAppTabs ??= BuildButtonAppTabs(_selectedTabletButtonAppKey, SelectTabletButtonAppCommand);
 
     private IReadOnlyList<TabletButtonPresetOption>? _tabletButtonPresets;
     public IReadOnlyList<TabletButtonPresetOption> TabletButtonPresets =>
-        _tabletButtonPresets ??= ButtonPresets.TabletPresets
+        _tabletButtonPresets ??= BuildTabletButtonPresets(_selectedTabletButtonAppKey);
+
+    private IReadOnlyList<TabletButtonPresetOption> BuildTabletButtonPresets(string appKey)
+    {
+        var list = ButtonPresets.TabletPresets
+            .Where(p => string.Equals(p.AppKey, appKey, StringComparison.OrdinalIgnoreCase))
             .Select(p => new TabletButtonPresetOption(p, ApplyTabletButtonPresetCommand))
             .ToList();
+        var current = AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
+        foreach (var item in list)
+            item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(current, item.Preset);
+        return list;
+    }
+
+    [RelayCommand]
+    private void SelectTabletButtonApp(ButtonAppTabOption? tab)
+    {
+        if (tab == null) return;
+        _selectedTabletButtonAppKey = ButtonPresets.FindApp(tab.Key).Key;
+        foreach (var item in TabletButtonAppTabs)
+            item.IsSelected = string.Equals(item.Key, _selectedTabletButtonAppKey, StringComparison.OrdinalIgnoreCase);
+        _tabletButtonPresets = BuildTabletButtonPresets(_selectedTabletButtonAppKey);
+        OnPropertyChanged(nameof(TabletButtonPresets));
+    }
 
     [RelayCommand]
     private async Task ApplyTabletButtonPreset(TabletButtonPresetOption? option)
@@ -1520,11 +1548,35 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(current, item.Preset);
     }
 
+    private IReadOnlyList<ButtonAppTabOption>? _penButtonAppTabs;
+    public IReadOnlyList<ButtonAppTabOption> PenButtonAppTabs =>
+        _penButtonAppTabs ??= BuildButtonAppTabs(_selectedPenButtonAppKey, SelectPenButtonAppCommand);
+
     private IReadOnlyList<PenButtonPresetOption>? _penButtonPresets;
     public IReadOnlyList<PenButtonPresetOption> PenButtonPresets =>
-        _penButtonPresets ??= ButtonPresets.PenPresets
+        _penButtonPresets ??= BuildPenButtonPresets(_selectedPenButtonAppKey, _profile.BindingSettings.PenButtons.ToList());
+
+    private IReadOnlyList<PenButtonPresetOption> BuildPenButtonPresets(string appKey, IReadOnlyList<PluginSettingStore?> stores)
+    {
+        var list = ButtonPresets.PenPresets
+            .Where(p => string.Equals(p.AppKey, appKey, StringComparison.OrdinalIgnoreCase))
             .Select(p => new PenButtonPresetOption(p, ApplyPenButtonPresetCommand))
             .ToList();
+        foreach (var item in list)
+            item.IsSelected = ButtonPresets.MatchesPenPreset(stores, item.Preset);
+        return list;
+    }
+
+    [RelayCommand]
+    private void SelectPenButtonApp(ButtonAppTabOption? tab)
+    {
+        if (tab == null) return;
+        _selectedPenButtonAppKey = ButtonPresets.FindApp(tab.Key).Key;
+        foreach (var item in PenButtonAppTabs)
+            item.IsSelected = string.Equals(item.Key, _selectedPenButtonAppKey, StringComparison.OrdinalIgnoreCase);
+        _penButtonPresets = BuildPenButtonPresets(_selectedPenButtonAppKey, _profile.BindingSettings.PenButtons.ToList());
+        OnPropertyChanged(nameof(PenButtonPresets));
+    }
 
     [RelayCommand]
     private async Task ApplyPenButtonPreset(PenButtonPresetOption? option)
@@ -1546,6 +1598,14 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         foreach (var item in _penButtonPresets)
             item.IsSelected = ButtonPresets.MatchesPenPreset(stores, item.Preset);
     }
+
+    private static IReadOnlyList<ButtonAppTabOption> BuildButtonAppTabs(string selectedKey, IRelayCommand<ButtonAppTabOption?> command) =>
+        ButtonPresets.Apps
+            .Select(a => new ButtonAppTabOption(a.Key, a.Name, command)
+            {
+                IsSelected = string.Equals(a.Key, selectedKey, StringComparison.OrdinalIgnoreCase),
+            })
+            .ToList();
 
     // ── Wheel tab: rotation bindings (CW/CCW), wheel buttons, thresholds, live flash ──
     // Reuses the ExpressKeys ButtonBinding editor — each rotation/button is a single OTD
@@ -1610,21 +1670,21 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             // Intuos Pro ring's position increments counter-clockwise), so our "Clockwise" maps to
             // OTD's CounterClockwiseRotation and vice versa. WheelEditor's live flash is inverted to
             // match, and PersistThresholdsAsync swaps the threshold fields the same way.
-            var cw = MakeWheelRow(wi, "Slide down", ws.CounterClockwiseRotation, canEdit,
+            var cw = MakeWheelRow(wi, "Slide Down", ws.CounterClockwiseRotation, canEdit,
                 (_, b) => ApplyWheelRotationAsync(wi, false, b));
-            var ccw = MakeWheelRow(wi, "Slide up", ws.ClockwiseRotation, canEdit,
+            var ccw = MakeWheelRow(wi, "Slide Up", ws.ClockwiseRotation, canEdit,
                 (_, b) => ApplyWheelRotationAsync(wi, true, b));
             var buttons = new List<ButtonBinding>();
             for (int b = 0; b < ws.WheelButtons.Count; b++)
             {
                 int bi = b;
-                var label = ws.WheelButtons.Count > 1 ? $"Button {b + 1}" : "Strip button";
+                var label = ws.WheelButtons.Count > 1 ? $"Button {b + 1}" : "Strip Button";
                 buttons.Add(MakeWheelRow(wi, label, ws.WheelButtons[b], canEdit,
                     (_, bind) => ApplyWheelButtonAsync(wi, bi, bind)));
             }
             list.Add(new WheelEditor(
                 wheelIndex: wi,
-                title: multi ? $"Touch strip {w + 1}" : "Touch strip",
+                title: multi ? $"Touch Strip {w + 1}" : "Touch Strip",
                 showTitle: multi,
                 clockwise: cw, counterClockwise: ccw, buttons: buttons,
                 clockwiseThreshold: ws.CounterClockwiseActivationThreshold,       // physical CW ↔ OTD CCW
@@ -2709,12 +2769,28 @@ public sealed partial class RelativeSensitivityPresetOption : ObservableObject
     }
 }
 
+/// <summary>An app category pill shared by Tablet Buttons and Pen Buttons preset selectors.</summary>
+public sealed partial class ButtonAppTabOption : ObservableObject
+{
+    public string Key { get; }
+    public string Name { get; }
+    public IRelayCommand<ButtonAppTabOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public ButtonAppTabOption(string key, string name, IRelayCommand<ButtonAppTabOption?> pickCommand)
+    {
+        Key = key;
+        Name = name;
+        PickCommand = pickCommand;
+    }
+}
+
 /// <summary>One default preset pack for a tablet's express keys (Button 1–4+).</summary>
 public sealed partial class TabletButtonPresetOption : ObservableObject
 {
     public TabletButtonPreset Preset { get; }
     public string Title => Preset.Title;
-    public string Category => Preset.Category;
     public string Description => Preset.Description;
     public IAsyncRelayCommand<TabletButtonPresetOption?> PickCommand { get; }
 

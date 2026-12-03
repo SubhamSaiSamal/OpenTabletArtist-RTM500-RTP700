@@ -198,13 +198,13 @@
                         <StackPanel Grid.Column="0" Spacing="7">
                             <TextBlock Text="DIRECTION" Classes="caption" />
                             <StackPanel Spacing="6">
-                                <RadioButton Content="Scroll up" GroupName="sc"
+                                <RadioButton Content="Scroll Up" GroupName="sc"
                                              IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Up}" />
-                                <RadioButton Content="Scroll down" GroupName="sc"
+                                <RadioButton Content="Scroll Down" GroupName="sc"
                                              IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Down}" />
-                                <RadioButton Content="Scroll left" GroupName="sc"
+                                <RadioButton Content="Scroll Left" GroupName="sc"
                                              IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Left}" />
-                                <RadioButton Content="Scroll right" GroupName="sc"
+                                <RadioButton Content="Scroll Right" GroupName="sc"
                                              IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Right}" />
                             </StackPanel>
                         </StackPanel>
@@ -260,7 +260,7 @@
                     <StackPanel Grid.Row="1" Spacing="7">
                         <TextBlock Text="MOUSE SCROLL SPEED" Classes="caption" />
                         <StackPanel Orientation="Horizontal" Spacing="16">
-                            <ctrl:LabeledSlider Label="Scroll speed" LabelWidth="94" Width="480"
+                            <ctrl:LabeledSlider Label="Scroll Speed" LabelWidth="94" Width="480"
                                                 Minimum="{Binding ScrollAmountMin}"
                                                 Maximum="{Binding ScrollAmountMax}"
                                                 TickFrequency="30" SmallChange="30" LargeChange="60"

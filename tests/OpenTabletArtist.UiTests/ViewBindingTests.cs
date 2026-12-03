@@ -153,6 +153,7 @@ public class ViewBindingTests
             var tabletWin = HarnessTests.Show(tabletView);
             tabletView.FindControl<RadioButton>("ButtonsTab")!.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(vm.TabletButtonAppTabs);
             Assert.NotEmpty(vm.TabletButtonPresets);
             tabletView.FindControl<RadioButton>("WheelsTab")!.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
@@ -166,6 +167,7 @@ public class ViewBindingTests
         {
             var penBtns = new PenButtonsView { DataContext = vm };
             var penBtnsWin = HarnessTests.Show(penBtns);
+            Assert.NotEmpty(vm.PenButtonAppTabs);
             Assert.NotEmpty(vm.PenButtonPresets);
             errors.AssertNone($"{nameof(PenButtonsView)}.Presets");
             penBtnsWin.Close();

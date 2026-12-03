@@ -786,19 +786,35 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Default preset packs for tablet buttons (Drawing + General), plus Clear all. -->
+                <!-- Default preset packs by app for tablet buttons, plus Clear All. -->
                 <StackPanel Margin="0,16,0,0" Spacing="8"
                             IsVisible="{Binding ShowAuxControls}"
                             IsEnabled="{Binding AuxButtonsEnabled}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Grid.Column="0" Text="DEFAULT PRESETS" Classes="SectionLabel"
                                    VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="Clear all"
+                        <Button Grid.Column="1" Content="Clear All"
                                 Command="{Binding ClearAllAuxButtonsCommand}"
                                 Theme="{StaticResource GhostButton}" Padding="10,4"
                                 FontSize="{DynamicResource TypeCaptionSize}"
                                 ToolTip.Tip="Unbind all tablet express keys." />
                     </Grid>
+                    <ItemsControl ItemsSource="{Binding TabletButtonAppTabs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Theme="{StaticResource PresetButton}"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                        Content="{Binding Name}"
+                                        FontWeight="SemiBold"
+                                        FontSize="{DynamicResource TypeCaptionSize}"
+                                        Padding="9,4" Margin="0,0,5,5" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <ItemsControl ItemsSource="{Binding TabletButtonPresets}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -808,16 +824,11 @@
                                 <Button Theme="{StaticResource PresetButton}"
                                         Classes.selected="{Binding IsSelected}"
                                         Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                        Content="{Binding Title}"
                                         ToolTip.Tip="{Binding Description}"
-                                        Padding="10,6" Margin="0,0,8,8">
-                                    <StackPanel Spacing="1">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
-                                                   FontSize="{DynamicResource TypeCaptionSize}" />
-                                        <TextBlock Text="{Binding Category}"
-                                                   FontSize="{DynamicResource TypeCaptionSize}"
-                                                   Foreground="{DynamicResource AccentBrush}" />
-                                    </StackPanel>
-                                </Button>
+                                        FontWeight="SemiBold"
+                                        FontSize="{DynamicResource TypeCaptionSize}"
+                                        Padding="10,6" Margin="0,0,8,8" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -860,7 +871,7 @@
                      #wheel-row-actions.) Each wheel still labels itself, when there is more than one. -->
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,10"
                             HorizontalAlignment="Left" IsVisible="{Binding ShowWheelControls}">
-                    <TextBlock Text="Enable touch strip" VerticalAlignment="Center"
+                    <TextBlock Text="Enable Touch Strip" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                     <ToggleSwitch IsChecked="{Binding WheelEnabled}" OnContent="" OffContent=""
                                   MinWidth="0" VerticalAlignment="Center"
@@ -959,7 +970,7 @@
 
                                             <!-- Per-direction activation thresholds, snapped to whole steps. -->
                                             <StackPanel Spacing="6" Margin="0,8,0,6" IsVisible="{Binding CanEdit}">
-                                                <ctrl:LabeledSlider Label="Slide down threshold" LabelWidth="136"
+                                                <ctrl:LabeledSlider Label="Slide Down Threshold" LabelWidth="148"
                                                                     Minimum="{Binding ThresholdMin}"
                                                                     Maximum="{Binding ThresholdMax}"
                                                                     TickFrequency="{Binding ThresholdTick}"
@@ -971,7 +982,7 @@
                                                                     ValueTextOverride="{Binding ClockwiseThresholdText}"
                                                                     Monospace="True" ValueWidth="156"
                                                                     ToolTip.Tip="How far to slide down before triggering the action." />
-                                                <ctrl:LabeledSlider Label="Slide up threshold" LabelWidth="136"
+                                                <ctrl:LabeledSlider Label="Slide Up Threshold" LabelWidth="148"
                                                                     Minimum="{Binding ThresholdMin}"
                                                                     Maximum="{Binding ThresholdMax}"
                                                                     TickFrequency="{Binding ThresholdTick}"

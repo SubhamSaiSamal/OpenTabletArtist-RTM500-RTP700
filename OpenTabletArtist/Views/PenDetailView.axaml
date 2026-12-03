@@ -197,7 +197,7 @@
                                             ValueTextOverride="{Binding RelativeYSensitivityText}"
                                             Monospace="True" ValueWidth="82"
                                             ToolTip.Tip="Cursor speed vertically (px/mm) in Mouse-like (Relative) mode." />
-                        <CheckBox Content="Match X and Y speed"
+                        <CheckBox Content="Match X and Y Speed"
                                   IsChecked="{Binding LinkRelativeSensitivity, Mode=TwoWay}" />
                     </StackPanel>
                 </StackPanel>

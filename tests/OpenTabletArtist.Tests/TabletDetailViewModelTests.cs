@@ -571,19 +571,41 @@ public class TabletDetailViewModelTests
         Assert.True(browser.IsSelected);
         Assert.Equal("Alt + Left", vm.AuxButtons[0].Summary);
 
+        // Switching to GIMP / Aseprite / Figma exposes dedicated app preset packs cleanly.
+        var gimpTab = vm.TabletButtonAppTabs.First(t => t.Key == "gimp");
+        gimpTab.PickCommand.Execute(gimpTab);
+        var gimpColor = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-gimp-color");
+        await gimpColor.PickCommand.ExecuteAsync(gimpColor);
+        Assert.True(gimpColor.IsSelected);
+        Assert.Equal("Shift + E", vm.AuxButtons[0].Summary);
+        Assert.Equal("O", vm.AuxButtons[1].Summary);
+
+        var figmaTab = vm.TabletButtonAppTabs.First(t => t.Key == "figma");
+        figmaTab.PickCommand.Execute(figmaTab);
+        var figmaDesign = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-figma-design");
+        await figmaDesign.PickCommand.ExecuteAsync(figmaDesign);
+        Assert.True(figmaDesign.IsSelected);
+        Assert.Equal("V", vm.AuxButtons[0].Summary);
+
         // Clear All resets all 4 aux buttons to Do nothing and clears preset highlight.
         await vm.ClearAllAuxButtonsCommand.ExecuteAsync(null);
         Assert.All(vm.AuxButtons, b => Assert.Equal("Do nothing", b.Summary));
         Assert.DoesNotContain(vm.TabletButtonPresets, p => p.IsSelected);
 
         // 2. Pen Buttons app tabs & presets work cleanly in Windows Ink mode without hazards.
-        // Krita defaults first -> Eraser + Show Color Selector & Eraser + Pop-up Palette
+        // Krita defaults first -> Eraser + Show Color Selector, Hold Picker & Pop-up Palette
         var kritaColor = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-krita-erase-color");
         await kritaColor.PickCommand.ExecuteAsync(kritaColor);
         Assert.True(kritaColor.IsSelected);
         Assert.Equal("E", vm.PenButtonRows[0].Summary);
         Assert.Equal("Shift + I", vm.PenButtonRows[1].Summary);
         Assert.All(vm.PenButtonRows, r => Assert.False(r.HasWarning));
+
+        var kritaHold = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-krita-erase-hold");
+        await kritaHold.PickCommand.ExecuteAsync(kritaHold);
+        Assert.True(kritaHold.IsSelected);
+        Assert.Equal("E", vm.PenButtonRows[0].Summary);
+        Assert.Equal("Ctrl", vm.PenButtonRows[1].Summary);
 
         var kritaPalette = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-krita-erase-palette");
         await kritaPalette.PickCommand.ExecuteAsync(kritaPalette);
@@ -600,7 +622,7 @@ public class TabletDetailViewModelTests
         Assert.Equal("E", vm.PenButtonRows[0].Summary);
         Assert.Equal("Alt", vm.PenButtonRows[1].Summary);
 
-        // Blender Sample Color + Undo
+        // Blender Sample Color + Undo & Sculpt Hold
         var penBlTab = vm.PenButtonAppTabs.First(t => t.Key == "blender");
         penBlTab.PickCommand.Execute(penBlTab);
         var blColor = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-blender-color-undo");
@@ -608,6 +630,15 @@ public class TabletDetailViewModelTests
         Assert.True(blColor.IsSelected);
         Assert.Equal("Shift + X", vm.PenButtonRows[0].Summary);
         Assert.Equal("Ctrl + Z", vm.PenButtonRows[1].Summary);
+
+        // Aseprite Pencil + Erase
+        var penAseTab = vm.PenButtonAppTabs.First(t => t.Key == "aseprite");
+        penAseTab.PickCommand.Execute(penAseTab);
+        var asePencil = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-ase-pencil-erase");
+        await asePencil.PickCommand.ExecuteAsync(asePencil);
+        Assert.True(asePencil.IsSelected);
+        Assert.Equal("B", vm.PenButtonRows[0].Summary);
+        Assert.Equal("E", vm.PenButtonRows[1].Summary);
 
         // General Native Default
         var penGenTab = vm.PenButtonAppTabs.First(t => t.Key == "general");

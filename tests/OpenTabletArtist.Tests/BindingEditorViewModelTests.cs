@@ -247,5 +247,10 @@ public class BindingEditorViewModelTests
         Assert.Equal(AuxKind.Scroll, vm2.Result!.Kind);
         Assert.Equal("Down", vm2.Result.Scroll);
         Assert.Equal(240, vm2.Result.ScrollAmount);
+
+        // Verify newly added scroll apps (GIMP, Aseprite) expose actions cleanly.
+        var gimpTab = vm2.ScrollAppTabs.First(t => t.Key == "gimp");
+        gimpTab.PickCommand.Execute(gimpTab);
+        Assert.Contains(vm2.ScrollAppActions, a => a.Action.Id == "gimp-zoom-in");
     }
 }

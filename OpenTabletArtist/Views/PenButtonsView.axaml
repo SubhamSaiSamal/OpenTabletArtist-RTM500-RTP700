@@ -35,11 +35,11 @@
         </ItemsControl>
 
         <StackPanel Margin="0,10,0,0" Spacing="5" IsVisible="{Binding CanEditPenButtonPresets}">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <TextBlock Text="QUICK PRESETS" Classes="SectionLabel" VerticalAlignment="Center" />
-                <ItemsControl ItemsSource="{Binding PenButtonAppTabs}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <TextBlock Grid.Column="0" Text="QUICK PRESETS" Classes="SectionLabel" VerticalAlignment="Center" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding PenButtonAppTabs}">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="5" LineSpacing="4" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -53,7 +53,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
+            </Grid>
             <ItemsControl ItemsSource="{Binding PenButtonPresets}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>

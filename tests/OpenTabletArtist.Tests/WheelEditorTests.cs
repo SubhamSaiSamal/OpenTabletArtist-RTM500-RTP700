@@ -176,5 +176,10 @@ public class WheelEditorTests
         await editor.SwapDirectionsCommand.ExecuteAsync(null);
         Assert.Equal("LeftBracket", saved.Value.Cw.Combo.Key);
         Assert.Equal("RightBracket", saved.Value.Ccw.Combo.Key);
+
+        // New apps (GIMP, Aseprite) also appear on WheelEditor with valid pairs.
+        var aseTab = editor.AppTabs.Single(t => t.Key == "aseprite");
+        aseTab.PickCommand.Execute(aseTab);
+        Assert.Contains(editor.AppPairPresets, p => p.Pair.Id == "ase-pair-frames");
     }
 }

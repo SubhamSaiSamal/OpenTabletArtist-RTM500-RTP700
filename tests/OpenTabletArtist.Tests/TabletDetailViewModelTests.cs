@@ -680,7 +680,15 @@ public class TabletDetailViewModelTests
         Assert.Equal("Shift + I", vm.AuxButtons[1].Summary);
         Assert.Equal("Ctrl + Z", vm.AuxButtons[2].Summary);
         Assert.Equal("Space", vm.AuxButtons[3].Summary);
-        Assert.Equal("[", vm.AuxButtons[4].Summary);
-        Assert.Equal("]", vm.AuxButtons[5].Summary);
+        Assert.Equal("LeftBracket", vm.AuxButtons[4].Summary);
+        Assert.Equal("RightBracket", vm.AuxButtons[5].Summary);
+
+        var genTab = vm.TabletButtonAppTabs.First(t => t.Key == "general");
+        genTab.PickCommand.Execute(genTab);
+        var scrollMouse = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-scroll-mouse");
+        await scrollMouse.PickCommand.ExecuteAsync(scrollMouse);
+        Assert.True(scrollMouse.IsSelected);
+        Assert.Equal("Back button", vm.AuxButtons[4].Summary);
+        Assert.Equal("Forward button", vm.AuxButtons[5].Summary);
     }
 }

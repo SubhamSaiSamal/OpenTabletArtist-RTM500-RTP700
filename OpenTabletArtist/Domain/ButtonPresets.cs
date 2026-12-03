@@ -205,7 +205,7 @@ public static class ButtonPresets
             [Key("T", ctrl: true), Key("W", ctrl: true), Key("T", ctrl: true, shift: true), Key("F", ctrl: true), Key("Left", alt: true), Key("R", ctrl: true)]),
         new("tab-scroll-mouse", "general", "Scroll & Click",
             "B1: Scroll Up (1×) · B2: Scroll Down (1×) · B3: Right Click · B4: Middle Click · B5: Mouse Back · B6: Mouse Forward",
-            [Scroll("Up"), Scroll("Down"), Mouse("Right"), Mouse("Middle"), Mouse("Back"), Mouse("Forward")]),
+            [Scroll("Up"), Scroll("Down"), Mouse("Right"), Mouse("Middle"), Mouse("Backward"), Mouse("Forward")]),
         new("tab-system", "general", "Reader & Docs",
             "B1: Enter · B2: Escape · B3: Page Up · B4: Page Down · B5: Tab · B6: Space",
             [Key("Enter"), Key("Escape"), Key("PageUp"), Key("PageDown"), Key("Tab"), Key("Space")]),

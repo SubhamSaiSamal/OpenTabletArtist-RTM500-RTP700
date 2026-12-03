@@ -579,5 +579,18 @@ public class TabletDetailViewModelTests
         await native.PickCommand.ExecuteAsync(native);
         Assert.True(native.IsSelected);
         Assert.All(vm.PenButtonRows, r => Assert.True(r.IsDefaultAction));
+
+        // Krita Eraser + Show Color Selector (E / Shift + I) and Eraser + Pop-up Palette presets
+        var kritaColor = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-krita-erase-color");
+        await kritaColor.PickCommand.ExecuteAsync(kritaColor);
+        Assert.True(kritaColor.IsSelected);
+        Assert.Equal("E", vm.PenButtonRows[0].Summary);
+        Assert.Equal("Shift + I", vm.PenButtonRows[1].Summary);
+
+        var kritaPalette = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-krita-erase-palette");
+        await kritaPalette.PickCommand.ExecuteAsync(kritaPalette);
+        Assert.True(kritaPalette.IsSelected);
+        Assert.Equal("E", vm.PenButtonRows[0].Summary);
+        Assert.True(vm.PenButtonRows[1].IsDefaultAction);
     }
 }

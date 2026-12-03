@@ -49,7 +49,7 @@
                                 ToolTip.Tip="{Binding Description}"
                                 FontWeight="SemiBold"
                                 FontSize="{DynamicResource TypeCaptionSize}"
-                                Padding="9,4" Margin="0,0,6,6" />
+                                Padding="8,4" Margin="0,0,5,5" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

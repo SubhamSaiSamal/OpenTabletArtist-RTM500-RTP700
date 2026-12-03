@@ -51,7 +51,7 @@ public sealed class WheelGauge : Control
             TurningCounterClockwiseProperty, AccentBrushProperty);
     }
 
-    protected override Size MeasureOverride(Size availableSize) => new(64, 156);
+    protected override Size MeasureOverride(Size availableSize) => new(78, 184);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -113,22 +113,35 @@ public sealed class WheelGauge : Control
         var accent = (AccentBrush as ISolidColorBrush)?.Color ?? FallbackAccent;
         var accentBrush = new SolidColorBrush(accent);
         var b = Bounds;
-        double lineX = b.Width / 2;
-        double topY = 22;
-        double bottomY = b.Height - 22;
+        double lineX = Math.Round(b.Width * 0.36);
+        double topY = 24;
+        double bottomY = b.Height - 24;
         if (bottomY <= topY) return;
 
-        // Vertical line strip track + subtle top/mid/bottom notches.
+        // Vertical line strip track + 1..8 numbered tick marks.
         var trackPen = new Pen(Track, 4, lineCap: PenLineCap.Round);
         var tickPen = new Pen(Track, 1.5, lineCap: PenLineCap.Round);
+        var activeTickPen = new Pen(accentBrush, 2, lineCap: PenLineCap.Round);
         ctx.DrawLine(trackPen, new Point(lineX, topY), new Point(lineX, bottomY));
-        ctx.DrawLine(tickPen, new Point(lineX - 6, topY), new Point(lineX + 6, topY));
-        ctx.DrawLine(tickPen, new Point(lineX - 4, (topY + bottomY) / 2), new Point(lineX + 4, (topY + bottomY) / 2));
-        ctx.DrawLine(tickPen, new Point(lineX - 6, bottomY), new Point(lineX + 6, bottomY));
+
+        int? activeStep = Position is double activeNorm
+            ? Math.Clamp((int)Math.Floor(Clamp01(activeNorm) * 8.0) + 1, 1, 8)
+            : null;
+
+        for (int i = 0; i < 8; i++)
+        {
+            int labelNum = i + 1;
+            double y = topY + (i / 7.0) * (bottomY - topY);
+            bool isStepActive = activeStep == labelNum;
+            ctx.DrawLine(isStepActive ? activeTickPen : tickPen,
+                new Point(lineX - 5, y), new Point(lineX + 6, y));
+            DrawCentered(ctx, new Point(lineX + 18, y), labelNum.ToString(CultureInfo.InvariantCulture),
+                isStepActive ? 12 : 11, isStepActive ? accentBrush : Muted);
+        }
 
         // Top / bottom slide indicators (highlight in accent when sliding that direction).
-        DrawCentered(ctx, new Point(lineX, 10), "↑", 13, TurningCounterClockwise ? accentBrush : Muted);
-        DrawCentered(ctx, new Point(lineX, b.Height - 10), "↓", 13, TurningClockwise ? accentBrush : Muted);
+        DrawCentered(ctx, new Point(lineX, 11), "↑", 13, TurningCounterClockwise ? accentBrush : Muted);
+        DrawCentered(ctx, new Point(lineX, b.Height - 11), "↓", 13, TurningClockwise ? accentBrush : Muted);
 
         // Fading motion trail along the vertical line.
         foreach (var dot in _trail)

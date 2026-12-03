@@ -885,7 +885,7 @@
                                                              TurningClockwise="{Binding TurningClockwise}"
                                                              TurningCounterClockwise="{Binding TurningCounterClockwise}"
                                                              AccentBrush="{DynamicResource AccentBrush}"
-                                                             Width="64" Height="156" HorizontalAlignment="Center" />
+                                                             Width="78" Height="184" HorizontalAlignment="Center" />
                                         </StackPanel>
 
                                         <!-- All mappings for this strip, as flat rows in the one card. -->

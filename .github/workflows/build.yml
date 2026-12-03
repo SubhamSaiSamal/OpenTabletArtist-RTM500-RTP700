@@ -99,14 +99,30 @@ jobs:
       # The unit tests are headless — they exercise Domain/ViewModel logic without creating windows or
       # rendering, so no display/xvfb is needed (they run the same way on the Windows lane).
       - name: Test
-        run: dotnet test tests/OpenTabletArtist.Tests/OpenTabletArtist.Tests.csproj -c Debug --no-build
+        shell: pwsh
+        run: |
+          $lines = dotnet test tests/OpenTabletArtist.Tests/OpenTabletArtist.Tests.csproj -c Debug --no-build 2>&1 | Tee-Object -Variable all
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $err = ($all | Where-Object { $_ -match 'failed|Assert|Expected|Actual|Exception|Error' } | Select-Object -First 30) -join "`n"
+            Write-Host "::error::$err"
+            exit $code
+          }
 
       # UI smoke tests (#741): these DO build views, on Avalonia's headless platform — still no display
       # needed. They are the only thing standing between a refactor and a broken runtime binding, since
       # the app disables compiled bindings globally, so a binding that no longer resolves is a warning at
       # runtime rather than a build error.
       - name: UI smoke tests
-        run: dotnet test tests/OpenTabletArtist.UiTests/OpenTabletArtist.UiTests.csproj -c Debug --no-build
+        shell: pwsh
+        run: |
+          $lines = dotnet test tests/OpenTabletArtist.UiTests/OpenTabletArtist.UiTests.csproj -c Debug --no-build 2>&1 | Tee-Object -Variable all
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $err = ($all | Where-Object { $_ -match 'failed|Assert|Expected|Actual|Exception|Error' } | Select-Object -First 30) -join "`n"
+            Write-Host "::error::$err"
+            exit $code
+          }
 
       # The release bundle unpacks to one visible file, so somebody who downloads the zip can tell what to
       # run (#586). release.yml asserts that — but release.yml runs only on a `v*` tag, so the assertion

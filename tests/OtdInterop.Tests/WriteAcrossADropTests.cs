@@ -45,7 +45,7 @@ public class WriteAcrossADropTests
     public async Task AWriteTheDaemonIsStillRunningWhenThePipeDrops_KeepsEditingRefused()
     {
         var name = $"ota-test-{Guid.NewGuid():N}";
-        var info = new AppInfo { AppDataDirectory = @"C:\otd", SettingsFile = @"C:\otd\settings.json" };
+        var info = FakeDaemonTransport.Reporting(@"C:\otd\settings.json", @"C:\otd");
         var live = SettingsSessionTests.Document();
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

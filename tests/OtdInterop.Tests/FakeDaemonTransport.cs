@@ -87,8 +87,7 @@ internal sealed class FakeDaemonTransport : IDaemonTransport, IDaemonSettingsCha
     /// not the ordinary one, and leaving it as the default made every save in every session-level test a
     /// write to nowhere.
     /// </remarks>
-    public AppInfo? AppInfo { get; set; } =
-        new() { AppDataDirectory = "A", SettingsFile = DefaultSettingsFile };
+    public AppInfo? AppInfo { get; set; } = Reporting(DefaultSettingsFile);
 
     /// <summary>Where this fake's daemon claims to keep its settings.</summary>
     public const string DefaultSettingsFile = "A/settings.json";
@@ -245,8 +244,13 @@ internal sealed class FakeDaemonTransport : IDaemonTransport, IDaemonSettingsCha
     }
 
     /// <summary>An <see cref="AppInfo"/> reporting <paramref name="settingsFile"/>.</summary>
-    public static AppInfo Reporting(string settingsFile) =>
-        new() { AppDataDirectory = "A", SettingsFile = settingsFile };
+    public static AppInfo Reporting(string settingsFile, string appDataDir = "A")
+    {
+        var info = (AppInfo)System.Activator.CreateInstance(typeof(AppInfo), nonPublic: true)!;
+        info.AppDataDirectory = appDataDir;
+        info.SettingsFile = settingsFile;
+        return info;
+    }
 
     /// <summary>When set, replaces <see cref="GetTabletsAsync"/>, so a test can hold the answer open and do
     /// something else while a comparison that needs it is waiting.</summary>

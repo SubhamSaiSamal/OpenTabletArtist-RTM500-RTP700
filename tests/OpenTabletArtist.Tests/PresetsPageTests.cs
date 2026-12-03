@@ -144,7 +144,7 @@ public class PresetsPageTests : IDisposable
         Write("Inking");
         var path = Path.Combine(_dir, "Inking.json");
         var before = File.ReadAllText(path);
-        _coordinator.CurrentSettings = new Settings { LockUsableAreaTablet = true };
+        _coordinator.CurrentSettings = new Settings { LockUsableAreaTablet = false };
         var vm = await Page();
 
         _dialogs.ConfirmResult = false;

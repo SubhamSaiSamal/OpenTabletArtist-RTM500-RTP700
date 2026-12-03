@@ -78,15 +78,17 @@ public static class TabletConfigInspector
         catch { return new HashSet<string>(); }
     }
 
-    /// <summary>Normalise a config path (repo path or embedded resource name) to a comparison key: drop the
-    /// <c>.json</c> extension, lower-case, and strip every non-alphanumeric character. This collapses the
-    /// differences between a repo path (<c>…/Wacom/Intuos Pro/PTH-660.json</c>) and the mangled embedded
-    /// resource name (<c>….Wacom.Intuos_Pro.PTH-660.json</c>) so the shared prefix and the leaf both line up.</summary>
+    /// <summary>Normalise a config path (repo path or embedded resource name) to a comparison key: drop any
+    /// leading <c>…Configurations[/\.]</c> prefix and <c>.json</c> extension, lower-case, and strip
+    /// non-alphanumeric characters so repo paths and embedded resource names match.</summary>
     public static string PathKey(string pathOrResource)
     {
         var s = pathOrResource;
         if (s.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             s = s[..^5];
+        var match = Regex.Match(s, @"^.*configurations[./\\]", RegexOptions.IgnoreCase);
+        if (match.Success)
+            s = s[match.Length..];
         return Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]", "");
     }
 }

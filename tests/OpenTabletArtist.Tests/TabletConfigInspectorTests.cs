@@ -50,11 +50,13 @@ public class TabletConfigInspectorTests
     [Fact]
     public void PathKey_CollapsesRepoPathAndMangledResourceNameToTheSameKey()
     {
-        // A repo path (slashes, hyphen, space) and the embedded resource name (dots, underscore) for the
-        // same config must produce the same key, so browse-time diffing matches them (#480).
+        // A repo path (slashes, hyphen, space) and the embedded resource name (dots, underscore, or 0.6.x
+        // TabletConfigurations\<vendor>\<model>) for the same config must produce the same key (#480).
         var repo = "OpenTabletDriver.Configurations/Configurations/Wacom/Intuos Pro/PTH-660.json";
         var resource = "OpenTabletDriver.Configurations.Configurations.Wacom.Intuos_Pro.PTH-660.json";
+        var logical = @"TabletConfigurations\Wacom\Intuos Pro\PTH-660.json";
         Assert.Equal(TabletConfigInspector.PathKey(resource), TabletConfigInspector.PathKey(repo));
+        Assert.Equal(TabletConfigInspector.PathKey(logical), TabletConfigInspector.PathKey(repo));
     }
 
     [Fact]

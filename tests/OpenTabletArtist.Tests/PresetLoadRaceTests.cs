@@ -76,7 +76,7 @@ public class PresetLoadRaceTests
 
         var load = service.SwitchToAsync("A");           // waits for the tablet list
         var edit = workspace.Current!;
-        edit.LockUsableAreaTablet = true;
+        edit.LockUsableAreaTablet = false;
         var editApplied = workspace.ApplyAsync(edit);    // the artist's change, submitted meanwhile
         daemon.GetTabletsHandler = null;
         release.SetResult([]);
@@ -84,7 +84,7 @@ public class PresetLoadRaceTests
         Assert.False(await load, "the artist refused, so the preset is not loaded");
         Assert.Equal(1, asked);
         Assert.True((await editApplied).IsLive);
-        Assert.True(daemon.Settings!.LockUsableAreaTablet, "the edit is still there");
+        Assert.False(daemon.Settings!.LockUsableAreaTablet, "the edit is still there");
     }
 
     /// <summary>The control: with nothing in between, the same load asks nothing and goes ahead.</summary>
@@ -100,6 +100,6 @@ public class PresetLoadRaceTests
         Assert.True(await service.SwitchToAsync("A"));
 
         Assert.Equal(0, asked);
-        Assert.False(daemon.Settings!.LockUsableAreaTablet);
+        Assert.True(daemon.Settings!.LockUsableAreaTablet);
     }
 }

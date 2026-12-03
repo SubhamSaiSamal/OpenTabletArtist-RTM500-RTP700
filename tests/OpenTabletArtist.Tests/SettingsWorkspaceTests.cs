@@ -103,7 +103,7 @@ public class SettingsWorkspaceTests
 
         var comparing = workspace.WouldChangeLoadedAsync(Document());   // equal to what the workspace holds
         var edit = workspace.Current!;
-        edit.LockUsableAreaTablet = true;
+        edit.LockUsableAreaTablet = false;
         var applied = workspace.ApplyAsync(edit);
         daemon.GetTabletsHandler = null;
         release.SetResult([]);
@@ -127,10 +127,10 @@ public class SettingsWorkspaceTests
 
         var comparing = workspace.WouldChangeLoadedAsync(Document());
         var there = workspace.Current!;
-        there.LockUsableAreaTablet = true;
+        there.LockUsableAreaTablet = false;
         var first = workspace.ApplyAsync(there);
         var back = workspace.Current!;
-        back.LockUsableAreaTablet = false;
+        back.LockUsableAreaTablet = true;
         var second = workspace.ApplyAsync(back);
         daemon.GetTabletsHandler = null;
         release.SetResult([]);

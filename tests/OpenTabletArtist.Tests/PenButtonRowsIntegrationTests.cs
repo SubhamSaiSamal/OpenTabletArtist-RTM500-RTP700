@@ -157,7 +157,7 @@ public class PenButtonRowsIntegrationTests
     }
 
     [Fact]
-    public void ExpressKeys_UnderWindowsInk_WarnOnMouseAndScroll_NotOnAShortcut()
+    public void ExpressKeys_UnderWindowsInk_WarnOnMouse_NotOnScrollOrShortcut()
     {
         var click = AuxKeyBinding.MakeMouseBinding("Left");
         var settings = WithExpressKeys(WinInkAbsolute, click, AuxKeyBinding.MakeScrollBinding("Down"),
@@ -166,7 +166,7 @@ public class PenButtonRowsIntegrationTests
         var vm = Open(settings);
 
         Assert.True(vm.AuxButtons[0].HasWarning);
-        Assert.True(vm.AuxButtons[1].HasWarning);
+        Assert.False(vm.AuxButtons[1].HasWarning);
         Assert.False(vm.AuxButtons[2].HasWarning);
         Assert.False(vm.AuxButtons[3].HasWarning);
         Assert.Same(click, settings.Profiles.First().BindingSettings.AuxButtons[0]);   // not rewritten

@@ -102,4 +102,13 @@ public class ScribbleCanvasNoteTests
         Assert.True(changed, "the note did not announce that it changed");
         Assert.Equal(TestViewModel.MouseLikeNote, vm.DriverDisabledNote);
     }
+
+    [Fact]
+    public void LinuxArtistMode_IsRecognizedAsAbsolute_NotMouseLike()
+    {
+        using var vm = Scribble(Item(OutputModePaths.LinuxArtistModePath, detected: true));
+
+        Assert.Equal(TestViewModel.CannotMapNote, vm.DriverDisabledNote);
+        Assert.DoesNotContain("Mouse-like", vm.DriverDisabledNote);
+    }
 }

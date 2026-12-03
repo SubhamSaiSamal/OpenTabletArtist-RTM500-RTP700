@@ -50,22 +50,8 @@ public sealed record RotationOption(int Degrees, string Label);
 /// </summary>
 public partial class TabletDetailViewModel : ObservableObject, IDisposable
 {
-    private const string WinInkAbsoluteModePath = "VoiDPlugins.OutputMode.WinInkAbsoluteMode";
-    private const string WinInkRelativeModePath = "VoiDPlugins.OutputMode.WinInkRelativeMode";
-    // OTD's built-in output modes — used on macOS/Linux, where Windows Ink doesn't exist. Their type
-    // names carry "Absolute"/"Relative", so the substring detection in RefreshFromProfile recognises
-    // them exactly as it does the WinInk modes (#140).
-    private const string NativeAbsoluteModePath = "OpenTabletDriver.Desktop.Output.AbsoluteMode";
-    private const string NativeRelativeModePath = "OpenTabletDriver.Desktop.Output.RelativeMode";
-
-    // The OTD mode path for a movement direction + Windows-Ink choice. Windows Ink (pressure/tilt via
-    // VMulti) is the default on Windows; the "Don't use Windows Ink" toggle (#549) — and any non-Windows
-    // host, where Windows Ink doesn't exist — selects OTD's native output instead. So all four
-    // combinations are reachable: {Absolute, Relative} × {WinInk, native}.
     private static string ModePath(bool absolute, bool disableWinInk) =>
-        !OperatingSystem.IsWindows() || disableWinInk
-            ? (absolute ? NativeAbsoluteModePath : NativeRelativeModePath)
-            : (absolute ? WinInkAbsoluteModePath : WinInkRelativeModePath);
+        OutputModePaths.PreferredMode(absolute, disableWinInk, OperatingSystem.IsWindows(), OperatingSystem.IsLinux());
 
     private Profile _profile;
     private Settings? _settings;
@@ -1174,15 +1160,13 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         OutputModePath = _profile.OutputMode?.Path ?? "Not set";
         OutputModeShort = OutputModePath.Split('.').LastOrDefault() ?? OutputModePath;
 
-        var isWinInk = OutputModePath.Contains("WinInk", StringComparison.OrdinalIgnoreCase);
+        var isWinInk = OutputModePaths.IsWinInk(OutputModePath);
 
         _skipOutputModeChange = true;
-        // Detect the movement direction from the mode-path name, so OTD's NATIVE modes
-        // (OpenTabletDriver.Desktop.Output.AbsoluteMode/RelativeMode) are recognised as well as the
-        // WinInk modes — both carry the word "Absolute"/"Relative" (#140). For a WinInk path this is the
-        // same result the old exact-match gave, so Windows behaviour is unchanged.
-        IsAbsoluteOutputMode = OutputModePath.Contains("Absolute", StringComparison.OrdinalIgnoreCase);
-        IsRelativeOutputMode = OutputModePath.Contains("Relative", StringComparison.OrdinalIgnoreCase);
+        // Detect the movement direction from the mode path, recognizing Windows Ink, native OTD
+        // Absolute/Relative, and LinuxArtistMode (Linux default with pressure/tilt).
+        IsAbsoluteOutputMode = OutputModePaths.IsAbsolute(OutputModePath);
+        IsRelativeOutputMode = OutputModePaths.IsRelative(OutputModePath);
         // "Don't use Windows Ink" is on whenever a Windows tablet is on a non-WinInk mode — either
         // direction (#549).
         DisableWindowsInk = OperatingSystem.IsWindows() && !isWinInk;
@@ -1288,7 +1272,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task FixOutputMode()
     {
-        await SetOutputMode(WinInkAbsoluteModePath);
+        await SetOutputMode(OutputModePaths.WinInkAbsoluteModePath);
     }
 
     /// <summary>Map the tablet to the currently-selected display. Called automatically when the user picks

@@ -522,18 +522,220 @@ jobs:
           "file=$notesFile" >> $env:GITHUB_OUTPUT
           "useGenerated=$useGenerated" >> $env:GITHUB_OUTPUT
 
-      - name: Create release & upload asset
+      - name: Stage Windows release payload for publishing
         shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-win-payload | Out-Null
+          Copy-Item '${{ steps.ver.outputs.zip }}' release-win-payload/
+          if (Test-Path '${{ steps.notes.outputs.file }}') {
+            Copy-Item '${{ steps.notes.outputs.file }}' release-win-payload/
+          }
+
+      - name: Upload Windows release payload for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-win
+          path: release-win-payload/
+          if-no-files-found: ignore
+
+      - name: Export release metadata
+        id: meta
+        shell: pwsh
+        run: |
+          "tag=${{ steps.ver.outputs.tag }}" >> $env:GITHUB_OUTPUT
+          "zip=${{ steps.ver.outputs.zip }}" >> $env:GITHUB_OUTPUT
+          "useGenerated=${{ steps.notes.outputs.useGenerated }}" >> $env:GITHUB_OUTPUT
+          "notesName=$(Split-Path -Leaf '${{ steps.notes.outputs.file }}')" >> $env:GITHUB_OUTPUT
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      zip: ${{ steps.meta.outputs.zip }}
+      useGenerated: ${{ steps.meta.outputs.useGenerated }}
+      notesName: ${{ steps.meta.outputs.notesName }}
+
+  release-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (with OpenTabletDriver submodule)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up .NET (app, plugin and OTD daemon all target net10.0)
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve tag / version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ github.event.inputs.tag }}"
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          if [ -z "$tag" ]; then
+            echo "No tag resolved" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tarball=OpenTabletArtist-$tag-linux-x64.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Releasing Linux x64 build for $tag"
+
+      - name: Check out the requested tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ steps.ver.outputs.tag }}"
+          if [ -n "$(git tag --list "$tag")" ]; then
+            echo "Tag $tag exists - building from it."
+            git checkout --force --recurse-submodules "refs/tags/$tag"
+          else
+            echo "Tag $tag does not exist yet - building from HEAD."
+          fi
+          echo "Source commit: $(git rev-parse HEAD)"
+
+      - name: Run unit and library tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet test tests/OpenTabletArtist.Tests/OpenTabletArtist.Tests.csproj -c Debug
+          dotnet test tests/OtdInterop.Tests/OtdInterop.Tests.csproj -c Debug
+          dotnet test tests/OtdHealth.Tests/OtdHealth.Tests.csproj -c Debug
+          dotnet test tests/OtdHealth.Collector.Tests/OtdHealth.Collector.Tests.csproj -c Debug
+
+      - name: Publish app (self-contained linux-x64, single file)
+        run: >
+          dotnet publish OpenTabletArtist/OpenTabletArtist.csproj
+          -c Release -r linux-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:Version=${{ steps.ver.outputs.version }}
+          -o publish/linux/OpenTabletArtist
+
+      - name: Publish patched OpenTabletDriver daemon into Daemon/ (self-contained linux-x64, single file)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=$(git -C external/OpenTabletDriver rev-parse --short=8 HEAD)
+          dest='publish/linux/OpenTabletArtist/Daemon'
+          mkdir -p "$dest"
+          dotnet publish external/OpenTabletDriver/OpenTabletDriver.Daemon/OpenTabletDriver.Daemon.csproj \
+            -c Release -r linux-x64 --self-contained true \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded \
+            -p:PublishReferencesDocumentationFiles=false \
+            -p:SuppressNETCoreSdkPreviewMessage=true \
+            -p:VersionSuffix="-$rev" -p:SourceRevisionId="$rev" \
+            -o "$dest"
+
+      - name: Bundle the pen-dynamics plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build plugins/OpenTabletArtist.Dynamics/OpenTabletArtist.Dynamics.csproj -c Release
+          dest='publish/linux/OpenTabletArtist/BundledPlugins/OpenTabletArtistDynamics'
+          mkdir -p "$dest"
+          cp 'plugins/OpenTabletArtist.Dynamics/bin/Release/net10.0/OpenTabletArtist.Dynamics.dll' "$dest/"
+
+      - name: Bundle Gentoo/Linux udev rules and setup helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v jq >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y jq
+          fi
+          mkdir -p publish/linux/OpenTabletArtist/udev
+          bash external/OpenTabletDriver/generate-rules.sh > publish/linux/OpenTabletArtist/udev/99-opentabletdriver.rules
+          cp scripts/linux/install-udev.sh publish/linux/OpenTabletArtist/udev/install-udev.sh
+          sed -i 's/\r$//' publish/linux/OpenTabletArtist/udev/99-opentabletdriver.rules publish/linux/OpenTabletArtist/udev/install-udev.sh
+          chmod +x publish/linux/OpenTabletArtist/udev/install-udev.sh
+          chmod +x publish/linux/OpenTabletArtist/OpenTabletArtist publish/linux/OpenTabletArtist/Daemon/OpenTabletDriver.Daemon
+          cp docs/user/GENTOO.md publish/linux/OpenTabletArtist/README-GENTOO.md
+
+      - name: Strip debug symbols (.pdb / .dbg)
+        shell: bash
+        run: |
+          set -euo pipefail
+          find publish/linux/OpenTabletArtist \( -name '*.pdb' -o -name '*.dbg' \) -delete
+
+      - name: Verify Linux release layout and run headless smoke tests
+        shell: bash
+        env:
+          HOME: ${{ runner.temp }}/smoke-home
+          XDG_CONFIG_HOME: ${{ runner.temp }}/smoke-config
+          XDG_DATA_HOME: ${{ runner.temp }}/smoke-data
+          OTA_APPDATA: ${{ runner.temp }}/smoke-appdata
+        run: |
+          set -euo pipefail
+          root='publish/linux/OpenTabletArtist'
+          loose_root=$(find "$root" -maxdepth 1 -type f ! -name 'OpenTabletArtist' ! -name 'README-GENTOO.md' -printf '%f\n')
+          if [ -n "$loose_root" ]; then
+            echo "::error::Unexpected files in Linux bundle root: $loose_root"
+            exit 1
+          fi
+          loose_daemon=$(find "$root/Daemon" -maxdepth 1 -type f ! -name 'OpenTabletDriver.Daemon' -printf '%f\n')
+          if [ -n "$loose_daemon" ]; then
+            echo "::error::Unexpected files in Linux Daemon/: $loose_daemon"
+            exit 1
+          fi
+          grep -q '256c.*006d' "$root/udev/99-opentabletdriver.rules"
+          grep -q '256c.*0064' "$root/udev/99-opentabletdriver.rules"
+
+          mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$OTA_APPDATA"
+          report="$RUNNER_TEMP/bundle-verification-linux.txt"
+          ./"$root/OpenTabletArtist" --verify-bundle "$report"
+          cat "$report"
+          ./"$root/Daemon/OpenTabletDriver.Daemon" --version
+
+      - name: Package Linux tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -C publish/linux -czf "${{ steps.ver.outputs.tarball }}" OpenTabletArtist
+
+      - name: Upload Linux release tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: ${{ steps.ver.outputs.tarball }}
+
+    outputs:
+      tarball: ${{ steps.ver.outputs.tarball }}
+
+  publish:
+    needs: [ release, release-linux ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub release and upload assets
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $tag = '${{ steps.ver.outputs.tag }}'
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            if ('${{ steps.notes.outputs.useGenerated }}' -eq 'False') {
-              gh release create $tag --title "OpenTabletArtist $tag" --notes-file '${{ steps.notes.outputs.file }}'
-            } else {
-              gh release create $tag --title "OpenTabletArtist $tag" --generate-notes
-            }
-          }
-          gh release upload $tag '${{ steps.ver.outputs.zip }}' --clobber
+          set -euo pipefail
+          tag="${{ needs.release.outputs.tag }}"
+          zip="artifacts/${{ needs.release.outputs.zip }}"
+          tarball="artifacts/${{ needs.release-linux.outputs.tarball }}"
+          use_generated="${{ needs.release.outputs.useGenerated }}"
+          notes_file="artifacts/${{ needs.release.outputs.notesName }}"
+
+          ls -la artifacts
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            if [ "$use_generated" = "False" ] && [ -f "$notes_file" ]; then
+              gh release create "$tag" --title "OpenTabletArtist $tag" --notes-file "$notes_file" --target "${{ github.sha }}"
+            else
+              gh release create "$tag" --title "OpenTabletArtist $tag" --generate-notes --target "${{ github.sha }}"
+            fi
+          fi
+          gh release upload "$tag" "$zip" "$tarball" --clobber

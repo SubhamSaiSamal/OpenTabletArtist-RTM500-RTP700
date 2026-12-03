@@ -49,21 +49,38 @@ public class BundleVerificationTests : IDisposable
         Write(Path.Combine("Bundled", VMultiInstaller.PackageDigestFileName), digest);
     }
 
+    private void WriteLinuxBundle()
+    {
+        Write(Path.Combine("Daemon", DaemonExePaths.DaemonExeName), "daemon");
+        Write(Path.Combine("BundledPlugins", "OpenTabletArtistDynamics", "OpenTabletArtist.Dynamics.dll"), "dll");
+    }
+
     [Fact]
     public void ACompleteBundle_PassesEveryCheck()
     {
         WriteCompleteBundle();
 
-        var checks = BundleVerification.Run(_dir);
+        var checks = BundleVerification.Run(_dir, requireWindowsComponents: true);
 
         Assert.NotEmpty(checks);
         Assert.All(checks, c => Assert.True(c.Ok, $"{c.Name} failed: {c.Detail}"));
     }
 
     [Fact]
+    public void ALinuxBundle_PassesWithoutWindowsInkOrVMulti()
+    {
+        WriteLinuxBundle();
+
+        var checks = BundleVerification.Run(_dir, requireWindowsComponents: false);
+
+        Assert.Equal(2, checks.Count);
+        Assert.All(checks, c => Assert.True(c.Ok, $"{c.Name} failed: {c.Detail}"));
+    }
+
+    [Fact]
     public void AnEmptyDirectory_FailsAndNamesEveryMissingComponent()
     {
-        var checks = BundleVerification.Run(_dir);
+        var checks = BundleVerification.Run(_dir, requireWindowsComponents: true);
 
         Assert.Contains(checks, c => !c.Ok && c.Name.Contains("daemon", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(checks, c => !c.Ok && c.Name.Contains("Dynamics", StringComparison.OrdinalIgnoreCase));
@@ -77,7 +94,7 @@ public class BundleVerificationTests : IDisposable
         WriteCompleteBundle();
         File.Delete(Path.Combine(_dir, "Daemon", DaemonExePaths.DaemonExeName));
 
-        var daemon = BundleVerification.Run(_dir).Single(c => c.Name.Contains("daemon", StringComparison.OrdinalIgnoreCase));
+        var daemon = BundleVerification.Run(_dir, requireWindowsComponents: true).Single(c => c.Name.Contains("daemon", StringComparison.OrdinalIgnoreCase));
 
         Assert.False(daemon.Ok);
         Assert.NotNull(daemon.Detail);
@@ -93,7 +110,7 @@ public class BundleVerificationTests : IDisposable
         Write(Path.Combine("BundledPlugins", "WindowsInk", "metadata.json"),
             $$"""{"Name":"Windows Ink","Owner":"o","Description":"d","PluginVersion":"9.0.0","SupportedDriverVersion":"{{otd.Major}}.{{otd.Minor + 1}}.0"}""");
 
-        var winInk = BundleVerification.Run(_dir).Single(c => c.Name.Contains("Windows Ink", StringComparison.Ordinal));
+        var winInk = BundleVerification.Run(_dir, requireWindowsComponents: true).Single(c => c.Name.Contains("Windows Ink", StringComparison.Ordinal));
 
         Assert.False(winInk.Ok);
         Assert.Contains("does not support", winInk.Detail ?? "", StringComparison.Ordinal);
@@ -105,7 +122,7 @@ public class BundleVerificationTests : IDisposable
         WriteCompleteBundle();
         Write(Path.Combine("BundledPlugins", "WindowsInk", "metadata.json"), "{ truncated");
 
-        var winInk = BundleVerification.Run(_dir).Single(c => c.Name.Contains("Windows Ink", StringComparison.Ordinal));
+        var winInk = BundleVerification.Run(_dir, requireWindowsComponents: true).Single(c => c.Name.Contains("Windows Ink", StringComparison.Ordinal));
 
         Assert.False(winInk.Ok);
     }
@@ -116,7 +133,7 @@ public class BundleVerificationTests : IDisposable
         WriteCompleteBundle();
         Write(Path.Combine("Bundled", "VMulti.Driver.zip"), "different bytes entirely");
 
-        var digest = BundleVerification.Run(_dir).Single(c => c.Name.Contains("digest", StringComparison.OrdinalIgnoreCase));
+        var digest = BundleVerification.Run(_dir, requireWindowsComponents: true).Single(c => c.Name.Contains("digest", StringComparison.OrdinalIgnoreCase));
 
         Assert.False(digest.Ok);
         Assert.Contains("refused", digest.Detail ?? "", StringComparison.Ordinal);
@@ -128,7 +145,7 @@ public class BundleVerificationTests : IDisposable
         WriteCompleteBundle();
         File.Delete(Path.Combine(_dir, "Bundled", VMultiInstaller.PackageDigestFileName));
 
-        var digest = BundleVerification.Run(_dir).Single(c => c.Name.Contains("digest", StringComparison.OrdinalIgnoreCase));
+        var digest = BundleVerification.Run(_dir, requireWindowsComponents: true).Single(c => c.Name.Contains("digest", StringComparison.OrdinalIgnoreCase));
 
         Assert.False(digest.Ok);
     }
@@ -136,7 +153,7 @@ public class BundleVerificationTests : IDisposable
     [Fact]
     public void TheReport_NamesEveryProblem_NotJustTheFirst()
     {
-        var report = BundleVerification.Report(BundleVerification.Run(_dir));
+        var report = BundleVerification.Report(BundleVerification.Run(_dir, requireWindowsComponents: true));
 
         Assert.Contains("MISSING", report, StringComparison.Ordinal);
         Assert.Contains("Bundled daemon", report, StringComparison.Ordinal);
@@ -149,7 +166,7 @@ public class BundleVerificationTests : IDisposable
     {
         WriteCompleteBundle();
 
-        var report = BundleVerification.Report(BundleVerification.Run(_dir));
+        var report = BundleVerification.Report(BundleVerification.Run(_dir, requireWindowsComponents: true));
 
         Assert.Contains("present and consistent", report, StringComparison.Ordinal);
         Assert.DoesNotContain("MISSING", report, StringComparison.Ordinal);

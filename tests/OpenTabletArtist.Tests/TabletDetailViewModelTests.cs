@@ -403,6 +403,16 @@ public class TabletDetailViewModelTests
         Assert.False(vm.CanCalibrate);
     }
 
+    [Fact]
+    public void LinuxArtistMode_IsDetectedAsAbsolute_AndCalibratable()
+    {
+        var settings = SettingsWithMode("Huion RTP-700", OutputModePaths.LinuxArtistModePath);
+        var vm = new TabletDetailViewModel(settings.Profiles.First(), settings);
+
+        Assert.True(vm.IsAbsoluteMode);
+        Assert.True(vm.CanCalibrate);
+    }
+
     // The one deliberate Windows behaviour change: clicking Absolute while already on a NATIVE absolute
     // mode is a no-op — it must NOT force-swap the tablet to Windows Ink.
     [Fact]
@@ -647,5 +657,30 @@ public class TabletDetailViewModelTests
         await native.PickCommand.ExecuteAsync(native);
         Assert.True(native.IsSelected);
         Assert.All(vm.PenButtonRows, r => Assert.True(r.IsDefaultAction));
+    }
+
+    [Fact]
+    public async Task TabletButtonPresets_SixKeys_AssignsAllSixButtons_ForHuionRtp700()
+    {
+        var settings = AbsoluteSettingsWith("Huion RTP-700");
+        var profile = settings.Profiles.First();
+        profile.BindingSettings.AuxButtons = [null!, null!, null!, null!, null!, null!];
+
+        var vm = new TabletDetailViewModel(
+            profile,
+            settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        Assert.Equal(6, vm.AuxButtons.Count);
+        var krita = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-krita-color");
+        await krita.PickCommand.ExecuteAsync(krita);
+
+        Assert.True(krita.IsSelected);
+        Assert.Equal("E", vm.AuxButtons[0].Summary);
+        Assert.Equal("Shift + I", vm.AuxButtons[1].Summary);
+        Assert.Equal("Ctrl + Z", vm.AuxButtons[2].Summary);
+        Assert.Equal("Space", vm.AuxButtons[3].Summary);
+        Assert.Equal("[", vm.AuxButtons[4].Summary);
+        Assert.Equal("]", vm.AuxButtons[5].Summary);
     }
 }

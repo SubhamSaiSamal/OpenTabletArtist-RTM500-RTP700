@@ -41,6 +41,7 @@ public sealed class WindowsInkAutoSetup : System.IDisposable
 
     private async void OnDataLoaded()
     {
+        if (!OperatingSystem.IsWindows()) return;
         // Skip while a previous pass is still applying (each apply reloads → re-fires DataLoaded), and
         // never touch a daemon this app didn't start. Only bother once a tablet is actually present.
         //

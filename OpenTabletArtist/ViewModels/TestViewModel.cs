@@ -482,10 +482,9 @@ public partial class TestViewModel : ObservableObject, IDisposable
 
     public const string CannotMapNote = "Can't draw here yet. Try unplugging and reconnecting the tablet.";
 
-    /// <summary>Absolute output modes (OTD AbsoluteOutputMode + VoiD's WinInkAbsoluteMode) carry "Absolute" in
-    /// their type path; Relative modes don't map an absolute position.</summary>
+    /// <summary>True for all absolute output modes including Windows Ink, OTD native Absolute, and LinuxArtistMode.</summary>
     private static bool IsAbsoluteOutputPath(Profile? profile) =>
-        profile?.OutputMode?.Path is { } path && path.Contains("Absolute", StringComparison.OrdinalIgnoreCase);
+        OutputModePaths.IsAbsolute(profile?.OutputMode?.Path);
 
     // Where OTD's 0-based virtual-desktop space starts on screen — non-zero when a monitor sits left of /
     // above the primary. Without it a mapped point lands that far off the canvas and nothing draws.

@@ -79,16 +79,16 @@ public class PenTabsTests
     }
 
     [AvaloniaFact]
-    public void Basics_HoldsTheTipAndEraser_NotTheButtons()
+    public void Basics_HoldsTheTip_NotTheButtons()
     {
         var (window, view) = Page(Vm(WinInkAbsolute));
 
-        Assert.Equal(2, Visible<PenSwitchCard>(view).Count());   // the tip's and the eraser's
+        Assert.Single(Visible<PenSwitchCard>(view));             // tip card only
         Assert.Empty(Visible<PenButtonCard>(view));
         var headings = Visible<TextBlock>(view).Where(t => t.Classes.Contains("section")).Select(t => t.Text).ToList();
         Assert.Contains("Tip", headings);
-        Assert.Contains("Eraser", headings);
-        Assert.DoesNotContain("tip and eraser", headings);      // two sections now, one for each
+        Assert.DoesNotContain("Eraser", headings);
+        Assert.DoesNotContain("tip and eraser", headings);
         Assert.Contains("Movement", headings);
         Assert.DoesNotContain("Tilt", headings);                // tilt has its own tab
         Assert.DoesNotContain("pen input", headings);
@@ -96,7 +96,7 @@ public class PenTabsTests
         window.Close();
     }
 
-    // ── The tip and the eraser, a section each ─────────────────────
+    // ── The tip section ─────────────────────────────────────────────
 
     private static double Top(PenDetailView view, Visual control) => control.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.Y;
 
@@ -123,15 +123,12 @@ public class PenTabsTests
     private static double Left(PenDetailView view, Visual control) => control.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.X;
 
     [AvaloniaFact]
-    public void TheTipAndEraserChoices_StartAtTheLeftEdgeOfTheirHeadings()
+    public void TheTipChoice_StartsAtTheLeftEdgeOfItsHeading()
     {
         var (window, view) = Page(Vm(WinInkAbsolute));
 
-        foreach (var (heading, label) in new[] { ("Tip", "PEN TIP"), ("Eraser", "ERASER") })
-        {
-            var bar = PenButtonCardTests.Segments(Card(view, label))["Default action"];
-            Assert.Equal(Left(view, Heading(view, heading)), Left(view, bar), 1);
-        }
+        var bar = PenButtonCardTests.Segments(Card(view, "PEN TIP"))["Default action"];
+        Assert.Equal(Left(view, Heading(view, "Tip")), Left(view, bar), 1);
         window.Close();
     }
 
@@ -175,7 +172,7 @@ public class PenTabsTests
     }
 
     [AvaloniaFact]
-    public void Basics_LaysOutTipThenEraserThenMovement_AsThreeColumns()
+    public void Basics_LaysOutTipThenMovement_AsTwoColumns()
     {
         var view = new PenDetailView { DataContext = Vm(WinInkAbsolute) };
         var window = new Window { Content = view, Width = 1000, Height = 700 };
@@ -188,50 +185,9 @@ public class PenTabsTests
 
         double tip = Left(Heading(view, "Tip"));
         double movement = Left(Heading(view, "Movement"));
-        double eraser = Left(Heading(view, "Eraser"));
 
-        Assert.True(tip < eraser, "the eraser is the second column, right of the tip");
-        Assert.True(eraser < movement, "movement is the third column, right of the eraser");
-        Assert.Equal(Top(view, Heading(view, "Tip")), Top(view, Heading(view, "Eraser")), 1);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void TheEraserSection_IsOneCard_OfDefaultActionAndDisabled()
-    {
-        var (window, view) = Page(Vm(WinInkAbsolute));
-
-        var eraser = Card(view, "ERASER");
-
-        Assert.Equal(new[] { "Default action", "Disabled" }, PenButtonCardTests.Segments(eraser).Keys.ToArray());
-        Assert.Equal(new[] { "Default action" }, PenButtonCardTests.Lit(eraser));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void ChoosingDisabledOnTheEraser_DisablesIt_AndLeavesTheTipAlone()
-    {
-        var vm = Vm(WinInkAbsolute);
-        var (window, view) = Page(vm);
-
-        PenButtonCardTests.Click(window, PenButtonCardTests.Segments(Card(view, "ERASER"))["Disabled"]);
-
-        Assert.True(vm.PenEraserRow!.IsDisabled);
-        Assert.True(vm.PenTipRow!.IsRecommended);
-        Assert.Equal(new[] { "Disabled" }, PenButtonCardTests.Lit(Card(view, "ERASER")));
-
-        PenButtonCardTests.Click(window, PenButtonCardTests.Segments(Card(view, "ERASER"))["Default action"]);
-
-        Assert.True(vm.PenEraserRow!.IsRecommended);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void TheEraserSection_HoldsTheEraserCard_UnderItsHeading()
-    {
-        var (window, view) = Page(Vm(WinInkAbsolute));
-
-        Assert.True(Top(view, Heading(view, "Eraser")) < Top(view, Card(view, "ERASER")));
+        Assert.True(tip < movement, "movement is the second column, right of the tip");
+        Assert.Equal(Top(view, Heading(view, "Tip")), Top(view, Heading(view, "Movement")), 1);
         window.Close();
     }
 

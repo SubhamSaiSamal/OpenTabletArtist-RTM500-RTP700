@@ -185,37 +185,75 @@
             </StackPanel>
 
             <!-- Scroll -->
-            <StackPanel Spacing="14" IsVisible="{Binding IsScrollTab}">
-                <StackPanel Spacing="7">
-                    <TextBlock Text="DIRECTION" Classes="caption" />
-                    <StackPanel Spacing="6">
-                        <RadioButton Content="Scroll up" GroupName="sc"
-                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Up}" />
-                        <RadioButton Content="Scroll down" GroupName="sc"
-                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Down}" />
-                        <RadioButton Content="Scroll left" GroupName="sc"
-                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Left}" />
-                        <RadioButton Content="Scroll right" GroupName="sc"
-                                     IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Right}" />
-                    </StackPanel>
-                </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsScrollTab}">
+                <Grid RowDefinitions="Auto,Auto" RowSpacing="18">
+                    <Grid Grid.Row="0" ColumnDefinitions="180,*" ColumnSpacing="28">
+                        <StackPanel Grid.Column="0" Spacing="7">
+                            <TextBlock Text="DIRECTION" Classes="caption" />
+                            <StackPanel Spacing="6">
+                                <RadioButton Content="Scroll up" GroupName="sc"
+                                             IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Up}" />
+                                <RadioButton Content="Scroll down" GroupName="sc"
+                                             IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Down}" />
+                                <RadioButton Content="Scroll left" GroupName="sc"
+                                             IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Left}" />
+                                <RadioButton Content="Scroll right" GroupName="sc"
+                                             IsChecked="{Binding SelectedScroll, Mode=TwoWay, Converter={x:Static conv:EqualityConverter.Instance}, ConverterParameter=Right}" />
+                            </StackPanel>
+                        </StackPanel>
 
-                <StackPanel Spacing="7" MaxWidth="440" HorizontalAlignment="Left">
-                    <TextBlock Text="SPEED" Classes="caption" />
-                    <ctrl:LabeledSlider Label="Scroll speed" LabelWidth="110"
-                                        Minimum="{Binding ScrollAmountMin}"
-                                        Maximum="{Binding ScrollAmountMax}"
-                                        TickFrequency="30" SmallChange="30" LargeChange="60"
-                                        IsSnapToTickEnabled="True"
-                                        Ticks="60,120,240,360,480,600"
-                                        TickPlacement="BottomRight"
-                                        Value="{Binding ScrollAmount}"
-                                        DefaultValue="{Binding ScrollAmountDefault}"
-                                        ValueTextOverride="{Binding ScrollAmountText}"
-                                        Monospace="True" ValueWidth="96"
-                                        ToolTip.Tip="Distance scrolled per wheel step (1× = 120 standard tick)." />
-                </StackPanel>
-            </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="7">
+                            <TextBlock Text="APP PRESETS" Classes="caption" />
+                            <TextBlock Text="Pick an app preset to set the scroll speed — drag the slider below to fine-tune."
+                                       Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding ScrollPresets}" Margin="0,2,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Theme="{StaticResource PresetButton}"
+                                                Classes.selected="{Binding IsSelected}"
+                                                Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                                ToolTip.Tip="{Binding Description}"
+                                                Width="190" Margin="0,0,8,8">
+                                            <StackPanel Spacing="2">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock Grid.Column="0" Text="{Binding Title}" FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding SpeedLabel}"
+                                                               FontFamily="{DynamicResource MonoFontFamily}"
+                                                               Foreground="{DynamicResource AccentBrush}" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding Subtitle}"
+                                                           FontSize="{DynamicResource TypeCaptionSize}"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="1" Spacing="7" Width="520" HorizontalAlignment="Left">
+                        <TextBlock Text="SPEED" Classes="caption" />
+                        <ctrl:LabeledSlider Label="Scroll speed" LabelWidth="110"
+                                            Minimum="{Binding ScrollAmountMin}"
+                                            Maximum="{Binding ScrollAmountMax}"
+                                            TickFrequency="30" SmallChange="30" LargeChange="60"
+                                            IsSnapToTickEnabled="True"
+                                            Ticks="60,120,180,240,360,480,600"
+                                            TickPlacement="BottomRight"
+                                            Value="{Binding ScrollAmount}"
+                                            DefaultValue="{Binding ScrollAmountDefault}"
+                                            ValueTextOverride="{Binding ScrollAmountText}"
+                                            Monospace="True" ValueWidth="96"
+                                            ToolTip.Tip="Distance scrolled per wheel step (1× = 120 standard tick)." />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
 
             <!-- Media (consumer keys — stored as keyboard bindings, no modifiers). -->
             <StackPanel Spacing="7" IsVisible="{Binding IsMediaTab}">

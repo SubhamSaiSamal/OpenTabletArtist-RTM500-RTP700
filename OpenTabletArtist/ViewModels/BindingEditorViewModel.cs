@@ -61,6 +61,9 @@ public partial class BindingEditorViewModel : ObservableObject
     public string ScrollAmountText =>
         $"{(ScrollAmount / AuxKeyBinding.DefaultScrollAmount).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}× ({(int)Math.Round(ScrollAmount)})";
 
+    /// <summary>Predefined scroll speed profiles tailored for different app categories.</summary>
+    public IReadOnlyList<ScrollPresetOption> ScrollPresets { get; }
+
     /// <summary>False hides the Mouse tab (Windows Ink, #1015).</summary>
     public bool AllowMouse { get; }
 
@@ -73,6 +76,7 @@ public partial class BindingEditorViewModel : ObservableObject
         var resolved = options ?? BindingEditorOptions.Default;
         AllowMouse = resolved.AllowMouse;
         AllowScroll = resolved.AllowScroll;
+        ScrollPresets = BuildScrollPresets();
         BuildKeyboard();
 
         // A binding type that is already saved but not allowed here opens on Keyboard. Nothing is
@@ -109,6 +113,7 @@ public partial class BindingEditorViewModel : ObservableObject
                 break;
         }
         UpdateCombo();
+        SyncScrollPresets();
     }
 
     /// <summary>Save is enabled only when the active tab has a complete selection.</summary>
@@ -141,7 +146,51 @@ public partial class BindingEditorViewModel : ObservableObject
     partial void OnSelectedKeyOptionChanged(KeyOption? value) { SaveCommand.NotifyCanExecuteChanged(); UpdateCombo(); }
     partial void OnSelectedMouseButtonChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
     partial void OnSelectedScrollChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
-    partial void OnScrollAmountChanged(double value) => OnPropertyChanged(nameof(ScrollAmountText));
+    partial void OnScrollAmountChanged(double value)
+    {
+        OnPropertyChanged(nameof(ScrollAmountText));
+        SyncScrollPresets();
+    }
+
+    private IReadOnlyList<ScrollPresetOption> BuildScrollPresets() =>
+    [
+        new("Art & Canvas", "0.5×", "Krita · Photoshop · Figma",
+            "Fine 0.5× step (60) for smooth canvas zoom, brush dials, and timeline scrubbing without overshoot.",
+            60, PickScrollPresetCommand),
+        new("OS & Office", "1×", "Explorer · Word · Default",
+            "Standard 1× OS scroll notch (120) for system dialogs, Office apps, and balanced general scrolling.",
+            120, PickScrollPresetCommand),
+        new("Code & Editors", "1.5×", "VS Code · JetBrains · Notes",
+            "Steady 1.5× step (180) for comfortable multi-line code and documentation navigation.",
+            180, PickScrollPresetCommand),
+        new("Web & PDF", "2×", "Chrome · Firefox · Acrobat",
+            "Brisk 2× step (240) for fast web page browsing and multi-page PDF reading.",
+            240, PickScrollPresetCommand),
+        new("Long Feeds", "3×", "Discord · Reddit · Articles",
+            "Fast 3× step (360) for scanning long chat threads, articles, and timelines.",
+            360, PickScrollPresetCommand),
+        new("Big Sheets", "4×", "Excel · Logs · Rapid Jump",
+            "Rapid 4× step (480) for covering wide spreadsheets and very long logs quickly.",
+            480, PickScrollPresetCommand),
+    ];
+
+    [RelayCommand]
+    private void PickScrollPreset(ScrollPresetOption? preset)
+    {
+        if (preset == null) return;
+        ScrollAmount = preset.Amount;
+        if (string.IsNullOrEmpty(SelectedScroll))
+            SelectedScroll = "Down";
+        SyncScrollPresets();
+    }
+
+    private void SyncScrollPresets()
+    {
+        if (ScrollPresets == null) return;
+        var current = (int)Math.Round(ScrollAmount);
+        foreach (var preset in ScrollPresets)
+            preset.IsSelected = preset.Amount == current;
+    }
     partial void OnSelectedMediaKeyChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -445,6 +494,30 @@ public partial class KeyCap : ObservableObject
         Value = value;
         Width = widthUnits * 34;
         Kind = kind;
+        PickCommand = pickCommand;
+    }
+}
+
+/// <summary>A predefined scroll speed preset tailored to an app category on the SCROLL tab.</summary>
+public sealed partial class ScrollPresetOption : ObservableObject
+{
+    public string Title { get; }
+    public string SpeedLabel { get; }
+    public string Subtitle { get; }
+    public string Description { get; }
+    public int Amount { get; }
+    public IRelayCommand<ScrollPresetOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public ScrollPresetOption(string title, string speedLabel, string subtitle, string description,
+        int amount, IRelayCommand<ScrollPresetOption?> pickCommand)
+    {
+        Title = title;
+        SpeedLabel = speedLabel;
+        Subtitle = subtitle;
+        Description = description;
+        Amount = amount;
         PickCommand = pickCommand;
     }
 }

@@ -199,4 +199,36 @@ public class BindingEditorViewModelTests
         Assert.Equal("Up", vm.Result.Scroll);
         Assert.Equal(360, vm.Result.ScrollAmount);
     }
+
+    [Fact]
+    public void Scroll_AppPresets_SetAmountPreserveChosenDirection_AndDefaultDirectionWhenUnset()
+    {
+        // Unbound -> switch to Scroll tab -> pick an app preset -> defaults to Down so Save becomes enabled.
+        var vm = new BindingEditorViewModel(AuxBinding.Unbound, "Wheel CW")
+        {
+            SelectedTabIndex = BindingEditorViewModel.ScrollTab,
+        };
+        var webPreset = vm.ScrollPresets.First(p => p.Amount == 240);
+        webPreset.PickCommand.Execute(webPreset);
+
+        Assert.Equal("Down", vm.SelectedScroll);
+        Assert.Equal(240, vm.ScrollAmount);
+        Assert.True(webPreset.IsSelected);
+        Assert.Equal(1, vm.ScrollPresets.Count(p => p.IsSelected));
+        Assert.True(vm.CanSave);
+
+        // If the user already picked a specific direction (e.g., Up or Left), presets keep it intact.
+        vm.SelectedScroll = "Up";
+        var artPreset = vm.ScrollPresets.First(p => p.Amount == 60);
+        artPreset.PickCommand.Execute(artPreset);
+
+        Assert.Equal("Up", vm.SelectedScroll);
+        Assert.Equal(60, vm.ScrollAmount);
+        Assert.True(artPreset.IsSelected);
+        Assert.False(webPreset.IsSelected);
+
+        // Dragging the slider to a custom non-preset value clears preset selection.
+        vm.ScrollAmount = 210;
+        Assert.DoesNotContain(vm.ScrollPresets, p => p.IsSelected);
+    }
 }

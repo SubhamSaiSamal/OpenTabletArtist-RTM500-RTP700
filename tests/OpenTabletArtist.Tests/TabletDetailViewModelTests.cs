@@ -471,4 +471,37 @@ public class TabletDetailViewModelTests
         Assert.Equal(22.5f, rel.XSensitivity);
         Assert.Equal(18f, rel.YSensitivity);
     }
+
+    [Fact]
+    public async Task RelativeSensitivity_Presets_SelectHighlightAndPersist()
+    {
+        var settings = SettingsWithMode("T", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        settings.Profiles.First().RelativeModeSettings = new RelativeModeSettings { XSensitivity = 10, YSensitivity = 10 };
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        // Initial 10/10 highlights the Default preset.
+        Assert.True(vm.RelativeSensitivityPresets.First(p => p.Sensitivity == 10.0).IsSelected);
+        Assert.Equal(1, vm.RelativeSensitivityPresets.Count(p => p.IsSelected));
+
+        // Unlinking and picking a preset applies it to both axes cleanly and highlights that preset.
+        vm.LinkRelativeSensitivity = false;
+        var fast = vm.RelativeSensitivityPresets.First(p => p.Sensitivity == 25.0);
+        fast.PickCommand.Execute(fast);
+
+        Assert.Equal(25.0, vm.RelativeXSensitivity);
+        Assert.Equal(25.0, vm.RelativeYSensitivity);
+        Assert.True(fast.IsSelected);
+        Assert.Equal(1, vm.RelativeSensitivityPresets.Count(p => p.IsSelected));
+
+        await vm.FlushPendingEditsAsync();
+        var rel = settings.Profiles.First().RelativeModeSettings!;
+        Assert.Equal(25f, rel.XSensitivity);
+        Assert.Equal(25f, rel.YSensitivity);
+
+        // Diverging X/Y clears the uniform preset selection.
+        vm.RelativeXSensitivity = 18.0;
+        Assert.DoesNotContain(vm.RelativeSensitivityPresets, p => p.IsSelected);
+    }
 }

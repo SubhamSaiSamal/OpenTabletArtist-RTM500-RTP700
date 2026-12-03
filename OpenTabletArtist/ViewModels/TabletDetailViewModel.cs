@@ -2443,6 +2443,61 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     public string RelativeXSensitivityText => $"{RelativeXSensitivity:0.#} px/mm";
     public string RelativeYSensitivityText => $"{RelativeYSensitivity:0.#} px/mm";
 
+    private IReadOnlyList<RelativeSensitivityPresetOption>? _relativeSensitivityPresets;
+
+    /// <summary>Predefined cursor speed presets (px/mm) for Mouse-like (Relative) mode.</summary>
+    public IReadOnlyList<RelativeSensitivityPresetOption> RelativeSensitivityPresets =>
+        _relativeSensitivityPresets ??= BuildRelativeSensitivityPresets();
+
+    private IReadOnlyList<RelativeSensitivityPresetOption> BuildRelativeSensitivityPresets()
+    {
+        RelativeSensitivityPresetOption Make(string title, string valueLabel, double sensitivity, string description) =>
+            new(title, valueLabel, sensitivity, description, PickRelativeSensitivityPresetCommand)
+            {
+                IsSelected = IsRelativeSensitivityPresetActive(sensitivity),
+            };
+
+        return
+        [
+            Make("Fine", "4 px/mm", 4.0, "High precision — detail retouching and fine cursor control (4 px/mm)."),
+            Make("Balanced", "8 px/mm", 8.0, "Calm everyday tracking for single 1080p displays (8 px/mm)."),
+            Make("Default", "10 px/mm", 10.0, "OpenTabletDriver default mouse-mode speed (10 px/mm)."),
+            Make("Medium", "15 px/mm", 15.0, "Comfortable speed for 1440p displays and browsing (15 px/mm)."),
+            Make("Fast", "25 px/mm", 25.0, "Snappy travel across large or dual monitors (25 px/mm)."),
+            Make("High", "40 px/mm", 40.0, "Ultra-fast tracking for 4K / multi-monitor setups (40 px/mm)."),
+        ];
+    }
+
+    private bool IsRelativeSensitivityPresetActive(double sensitivity) =>
+        Math.Abs(RelativeXSensitivity - sensitivity) < 0.05
+        && Math.Abs(RelativeYSensitivity - sensitivity) < 0.05;
+
+    private void UpdateSelectedRelativePresets()
+    {
+        if (_relativeSensitivityPresets == null) return;
+        foreach (var preset in _relativeSensitivityPresets)
+            preset.IsSelected = IsRelativeSensitivityPresetActive(preset.Sensitivity);
+    }
+
+    [RelayCommand]
+    private void PickRelativeSensitivityPreset(RelativeSensitivityPresetOption? preset)
+    {
+        if (preset == null) return;
+        var clamped = Math.Clamp(Math.Round(preset.Sensitivity, 1), RelativeSensitivityMin, RelativeSensitivityMax);
+        _syncingRelativeSensitivity = true;
+        try
+        {
+            RelativeXSensitivity = clamped;
+            RelativeYSensitivity = clamped;
+        }
+        finally
+        {
+            _syncingRelativeSensitivity = false;
+        }
+        UpdateSelectedRelativePresets();
+        SchedulePersistRelativeMode();
+    }
+
     private bool _skipRelativePersist;
     private bool _syncingRelativeSensitivity;
     private readonly TrailingDebounce _relativeDebounce = new(350, "relative sensitivity");
@@ -2450,26 +2505,36 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     partial void OnRelativeXSensitivityChanged(double value)
     {
         OnPropertyChanged(nameof(RelativeXSensitivityText));
-        if (_skipRelativePersist) return;
+        if (_skipRelativePersist)
+        {
+            UpdateSelectedRelativePresets();
+            return;
+        }
         if (!_syncingRelativeSensitivity && LinkRelativeSensitivity)
         {
             _syncingRelativeSensitivity = true;
             RelativeYSensitivity = value;
             _syncingRelativeSensitivity = false;
         }
+        UpdateSelectedRelativePresets();
         if (!_syncingRelativeSensitivity) SchedulePersistRelativeMode();
     }
 
     partial void OnRelativeYSensitivityChanged(double value)
     {
         OnPropertyChanged(nameof(RelativeYSensitivityText));
-        if (_skipRelativePersist) return;
+        if (_skipRelativePersist)
+        {
+            UpdateSelectedRelativePresets();
+            return;
+        }
         if (!_syncingRelativeSensitivity && LinkRelativeSensitivity)
         {
             _syncingRelativeSensitivity = true;
             RelativeXSensitivity = value;
             _syncingRelativeSensitivity = false;
         }
+        UpdateSelectedRelativePresets();
         if (!_syncingRelativeSensitivity) SchedulePersistRelativeMode();
     }
 
@@ -2527,5 +2592,27 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         _hoverPersistDebounce.Dispose();
         _relativeDebounce.Dispose();
         _mappingApplyGate.Dispose();
+    }
+}
+
+/// <summary>A predefined pen cursor speed preset (px/mm) for Mouse-like (Relative) mode.</summary>
+public sealed partial class RelativeSensitivityPresetOption : ObservableObject
+{
+    public string Title { get; }
+    public string ValueLabel { get; }
+    public double Sensitivity { get; }
+    public string Description { get; }
+    public IRelayCommand<RelativeSensitivityPresetOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public RelativeSensitivityPresetOption(string title, string valueLabel, double sensitivity,
+        string description, IRelayCommand<RelativeSensitivityPresetOption?> pickCommand)
+    {
+        Title = title;
+        ValueLabel = valueLabel;
+        Sensitivity = sensitivity;
+        Description = description;
+        PickCommand = pickCommand;
     }
 }

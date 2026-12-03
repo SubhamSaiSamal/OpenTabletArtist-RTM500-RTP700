@@ -590,6 +590,43 @@
             </Style>
         </ControlTheme>
 
+        <!-- Preset Button: selectable quick-preset tile for scroll app profiles and mouse-mode speeds.
+             Keeps mixed-case multi-line content verbatim (unlike GhostButton's all-caps converter) and
+             marks the active value with a tinted fill + accent hairline border (.selected). -->
+        <ControlTheme x:Key="PresetButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource GlassBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFontFamily}" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="0"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource GlassBgHoverBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Style>
+            <Style Selector="^.selected">
+                <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Style>
+        </ControlTheme>
+
         <!-- IconButton (#616): the GhostButton look at a fixed compact size with a single centred, color-
              following PathIcon. BasedOn GhostButton so it inherits the ghost colors + hover; it swaps the
              template for a PathIcon bound to the control's Icon/IconSize. Default theme (keyed by type), so

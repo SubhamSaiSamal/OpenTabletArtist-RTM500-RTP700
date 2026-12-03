@@ -154,6 +154,29 @@
                     <!-- Mouse-like (Relative) cursor speed, shown when Relative movement mode is active. -->
                     <StackPanel IsVisible="{Binding IsRelativeOutputMode}" Margin="0,20,0,0" Spacing="8">
                         <TextBlock Text="mouse speed" Classes="Display section" />
+                        <TextBlock Text="QUICK PRESETS" Classes="SectionLabel" Margin="0,2,0,0" />
+                        <ItemsControl ItemsSource="{Binding RelativeSensitivityPresets}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Theme="{StaticResource PresetButton}"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="{Binding Description}"
+                                            Width="102" Margin="0,0,6,6">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding ValueLabel}"
+                                                       FontFamily="{DynamicResource MonoFontFamily}"
+                                                       FontSize="{DynamicResource TypeCaptionSize}"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ctrl:LabeledSlider Label="Horizontal (X)" LabelWidth="110"
                                             Minimum="{Binding RelativeSensitivityMin}"
                                             Maximum="{Binding RelativeSensitivityMax}"

@@ -95,6 +95,7 @@ public class ViewBindingTests
             dlg.Measure(new Avalonia.Size(880, 580));
             dlg.Arrange(new Avalonia.Rect(0, 0, 880, 580));
             Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(scrollVm.ScrollPresets);
             errors.AssertNone($"{nameof(BindingEditorDialog)}.ScrollTab");
             dlg.Close();
         }
@@ -137,6 +138,7 @@ public class ViewBindingTests
         {
             var penView = new PenDetailView { DataContext = vm };
             var penWin = HarnessTests.Show(penView);
+            Assert.NotEmpty(vm.RelativeSensitivityPresets);
             errors.AssertNone($"{nameof(PenDetailView)}.RelativeMode");
             penWin.Close();
         }

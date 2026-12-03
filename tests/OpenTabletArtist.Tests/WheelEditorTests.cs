@@ -135,4 +135,46 @@ public class WheelEditorTests
         Assert.Equal(30, editor.ClockwiseThreshold);         // snapped back to the minimum
         Assert.Equal(30, editor.CounterClockwiseThreshold);
     }
+
+    [Fact]
+    public async Task AppPresets_ApplyPair_AndSwapDirections()
+    {
+        (AuxBinding Cw, AuxBinding Ccw)? saved = null;
+        var cwRow = new ButtonBinding(0, new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, "RightBracket"), AuxKeyBinding.None, AuxKeyBinding.None),
+            false, "", true, null, "Clockwise");
+        var ccwRow = new ButtonBinding(0, new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, "LeftBracket"), AuxKeyBinding.None, AuxKeyBinding.None),
+            false, "", true, null, "Counter-clockwise");
+
+        var editor = new WheelEditor(
+            wheelIndex: 0,
+            title: "Wheel",
+            showTitle: false,
+            clockwise: cwRow,
+            counterClockwise: ccwRow,
+            buttons: new List<ButtonBinding>(),
+            clockwiseThreshold: 45,
+            counterClockwiseThreshold: 45,
+            stepSizeDegrees: 45,
+            applyThreshold: null,
+            applyPair: (_, cw, ccw) =>
+            {
+                saved = (cw, ccw);
+                return Task.CompletedTask;
+            },
+            initialAppKey: "photoshop");
+
+        Assert.True(editor.AppTabs.Single(t => t.Key == "photoshop").IsSelected);
+        Assert.True(editor.AppPairPresets.Single(p => p.Pair.Id == "ps-pair-brush").IsSelected);
+
+        var zoomPair = editor.AppPairPresets.Single(p => p.Pair.Id == "ps-pair-zoom");
+        await zoomPair.PickCommand.ExecuteAsync(zoomPair);
+        Assert.NotNull(saved);
+        Assert.Equal("Equal", saved!.Value.Cw.Combo.Key);
+        Assert.True(saved.Value.Cw.Combo.Ctrl);
+        Assert.Equal("Minus", saved.Value.Ccw.Combo.Key);
+
+        await editor.SwapDirectionsCommand.ExecuteAsync(null);
+        Assert.Equal("LeftBracket", saved.Value.Cw.Combo.Key);
+        Assert.Equal("RightBracket", saved.Value.Ccw.Combo.Key);
+    }
 }

@@ -1560,10 +1560,15 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
                 clockwiseThreshold: ws.CounterClockwiseActivationThreshold,       // physical CW ↔ OTD CCW
                 counterClockwiseThreshold: ws.ClockwiseActivationThreshold,
                 stepSizeDegrees: ws.StepSize,
-                applyThreshold: canEdit ? ApplyWheelThresholdAsync : null));
+                applyThreshold: canEdit ? ApplyWheelThresholdAsync : null,
+                applyPair: canEdit ? ApplyWheelPairAsync : null,
+                initialAppKey: _selectedWheelAppKeys.TryGetValue(wi, out var savedApp) ? savedApp : null,
+                onAppSelected: (idx, key) => _selectedWheelAppKeys[idx] = key));
         }
         Wheels = list;
     }
+
+    private readonly Dictionary<int, string> _selectedWheelAppKeys = new();
 
     private ButtonBinding MakeWheelRow(int wheelIndex, string label, PluginSettingStore? store,
         bool canEdit, Func<int, AuxBinding, Task> apply)
@@ -1592,6 +1597,21 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             if (wheelIndex < 0 || wheelIndex >= wheels.Count) return;
             if (clockwise) wheels[wheelIndex].ClockwiseRotation = store;
             else wheels[wheelIndex].CounterClockwiseRotation = store;
+        });
+    }
+
+    private Task ApplyWheelPairAsync(int wheelIndex, AuxBinding uiClockwise, AuxBinding uiCounterClockwise)
+    {
+        if (!WheelEnabled) return Task.CompletedTask;
+        var cwStore = AuxKeyBinding.MakeBinding(uiClockwise);
+        var ccwStore = AuxKeyBinding.MakeBinding(uiCounterClockwise);
+        return ApplySettingsChange(p =>
+        {
+            var wheels = p.BindingSettings.WheelBindings;
+            if (wheelIndex < 0 || wheelIndex >= wheels.Count) return;
+            // physical CW ↔ OTD CounterClockwiseRotation (matches RefreshWheels)
+            wheels[wheelIndex].CounterClockwiseRotation = cwStore;
+            wheels[wheelIndex].ClockwiseRotation = ccwStore;
         });
     }
 

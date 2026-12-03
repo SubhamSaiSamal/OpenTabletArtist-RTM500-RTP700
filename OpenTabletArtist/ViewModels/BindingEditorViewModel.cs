@@ -55,14 +55,41 @@ public partial class BindingEditorViewModel : ObservableObject
     [ObservableProperty] private double _scrollAmount = AuxKeyBinding.DefaultScrollAmount;
     [ObservableProperty] private string? _selectedMediaKey;
 
+    private AuxBinding? _pendingScrollAppBinding;
+    private bool _syncingScrollState;
+    private string _selectedScrollAppKey = AppScrollPresets.Apps[0].Key;
+
     public double ScrollAmountMin => AuxKeyBinding.MinScrollAmount;
     public double ScrollAmountMax => AuxKeyBinding.MaxScrollAmount;
     public double ScrollAmountDefault => AuxKeyBinding.DefaultScrollAmount;
     public string ScrollAmountText =>
         $"{(ScrollAmount / AuxKeyBinding.DefaultScrollAmount).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}× ({(int)Math.Round(ScrollAmount)})";
 
-    /// <summary>Predefined scroll speed profiles tailored for different app categories.</summary>
-    public IReadOnlyList<ScrollPresetOption> ScrollPresets { get; }
+    /// <summary>Raw mouse-wheel speed quick-picks on the SCROLL tab.</summary>
+    public IReadOnlyList<ScrollSpeedPresetOption> ScrollSpeedPresets { get; }
+
+    /// <summary>Application tabs for Huion-style per-app presets on the SCROLL tab.</summary>
+    public IReadOnlyList<ScrollAppTabOption> ScrollAppTabs { get; }
+
+    /// <summary>Predefined scroll/wheel/brush/zoom actions under the selected application.</summary>
+    [ObservableProperty] private IReadOnlyList<ScrollAppActionOption> _scrollAppActions = Array.Empty<ScrollAppActionOption>();
+
+    /// <summary>Human-readable summary of the active selection on the SCROLL tab (shown in the footer).</summary>
+    public string ScrollPreviewText
+    {
+        get
+        {
+            if (_pendingScrollAppBinding != null)
+                return AuxKeyBinding.Describe(_pendingScrollAppBinding);
+            if (!string.IsNullOrEmpty(SelectedScroll))
+                return AuxKeyBinding.Describe(new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None,
+                    SelectedScroll, (int)Math.Round(ScrollAmount)));
+            return "No scroll action selected";
+        }
+    }
+
+    public bool HasScrollPreview =>
+        _pendingScrollAppBinding != null || !string.IsNullOrEmpty(SelectedScroll);
 
     /// <summary>False hides the Mouse tab (Windows Ink, #1015).</summary>
     public bool AllowMouse { get; }
@@ -76,7 +103,12 @@ public partial class BindingEditorViewModel : ObservableObject
         var resolved = options ?? BindingEditorOptions.Default;
         AllowMouse = resolved.AllowMouse;
         AllowScroll = resolved.AllowScroll;
-        ScrollPresets = BuildScrollPresets();
+        ScrollSpeedPresets = AppScrollPresets.SpeedChips
+            .Select(c => new ScrollSpeedPresetOption(c.Label, c.Description, c.Amount, PickScrollSpeedCommand))
+            .ToList();
+        ScrollAppTabs = AppScrollPresets.Apps
+            .Select(a => new ScrollAppTabOption(a.Key, a.Name, PickScrollAppTabCommand))
+            .ToList();
         BuildKeyboard();
 
         // A binding type that is already saved but not allowed here opens on Keyboard. Nothing is
@@ -113,7 +145,8 @@ public partial class BindingEditorViewModel : ObservableObject
                 break;
         }
         UpdateCombo();
-        SyncScrollPresets();
+        LoadScrollApp(_selectedScrollAppKey);
+        SyncScrollState();
     }
 
     /// <summary>Save is enabled only when the active tab has a complete selection.</summary>
@@ -122,7 +155,7 @@ public partial class BindingEditorViewModel : ObservableObject
         // A modifier on its own (Alt, Ctrl, Shift) is a complete binding: held while the button is held.
         KeyboardTab => SelectedKeyOption != null || Ctrl || Shift || Alt,
         MouseTab => AllowMouse && !string.IsNullOrEmpty(SelectedMouseButton),
-        ScrollTab => AllowScroll && !string.IsNullOrEmpty(SelectedScroll),
+        ScrollTab => AllowScroll && (_pendingScrollAppBinding != null || !string.IsNullOrEmpty(SelectedScroll)),
         MediaTab => !string.IsNullOrEmpty(SelectedMediaKey),
         _ => false,
     };
@@ -145,52 +178,112 @@ public partial class BindingEditorViewModel : ObservableObject
 
     partial void OnSelectedKeyOptionChanged(KeyOption? value) { SaveCommand.NotifyCanExecuteChanged(); UpdateCombo(); }
     partial void OnSelectedMouseButtonChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
-    partial void OnSelectedScrollChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
+
+    partial void OnSelectedScrollChanged(string? value)
+    {
+        if (!_syncingScrollState && !string.IsNullOrEmpty(value))
+            _pendingScrollAppBinding = null;
+        SaveCommand.NotifyCanExecuteChanged();
+        SyncScrollState();
+    }
+
     partial void OnScrollAmountChanged(double value)
     {
         OnPropertyChanged(nameof(ScrollAmountText));
-        SyncScrollPresets();
+        if (!_syncingScrollState && _pendingScrollAppBinding != null)
+        {
+            _pendingScrollAppBinding = null;
+            if (string.IsNullOrEmpty(SelectedScroll))
+            {
+                _syncingScrollState = true;
+                SelectedScroll = "Down";
+                _syncingScrollState = false;
+            }
+        }
+        SaveCommand.NotifyCanExecuteChanged();
+        SyncScrollState();
     }
 
-    private IReadOnlyList<ScrollPresetOption> BuildScrollPresets() =>
-    [
-        new("Art & Canvas", "0.5×", "Krita · Photoshop · Figma",
-            "Fine 0.5× step (60) for smooth canvas zoom, brush dials, and timeline scrubbing without overshoot.",
-            60, PickScrollPresetCommand),
-        new("OS & Office", "1×", "Explorer · Word · Default",
-            "Standard 1× OS scroll notch (120) for system dialogs, Office apps, and balanced general scrolling.",
-            120, PickScrollPresetCommand),
-        new("Code & Editors", "1.5×", "VS Code · JetBrains · Notes",
-            "Steady 1.5× step (180) for comfortable multi-line code and documentation navigation.",
-            180, PickScrollPresetCommand),
-        new("Web & PDF", "2×", "Chrome · Firefox · Acrobat",
-            "Brisk 2× step (240) for fast web page browsing and multi-page PDF reading.",
-            240, PickScrollPresetCommand),
-        new("Long Feeds", "3×", "Discord · Reddit · Articles",
-            "Fast 3× step (360) for scanning long chat threads, articles, and timelines.",
-            360, PickScrollPresetCommand),
-        new("Big Sheets", "4×", "Excel · Logs · Rapid Jump",
-            "Rapid 4× step (480) for covering wide spreadsheets and very long logs quickly.",
-            480, PickScrollPresetCommand),
-    ];
-
     [RelayCommand]
-    private void PickScrollPreset(ScrollPresetOption? preset)
+    private void PickScrollSpeed(ScrollSpeedPresetOption? preset)
     {
         if (preset == null) return;
+        _pendingScrollAppBinding = null;
+        _syncingScrollState = true;
         ScrollAmount = preset.Amount;
         if (string.IsNullOrEmpty(SelectedScroll))
             SelectedScroll = "Down";
-        SyncScrollPresets();
+        _syncingScrollState = false;
+        SaveCommand.NotifyCanExecuteChanged();
+        SyncScrollState();
     }
 
-    private void SyncScrollPresets()
+    [RelayCommand]
+    private void PickScrollAppTab(ScrollAppTabOption? tab)
     {
-        if (ScrollPresets == null) return;
-        var current = (int)Math.Round(ScrollAmount);
-        foreach (var preset in ScrollPresets)
-            preset.IsSelected = preset.Amount == current;
+        if (tab == null) return;
+        LoadScrollApp(tab.Key);
+        SyncScrollState();
     }
+
+    [RelayCommand]
+    private void PickScrollAppAction(ScrollAppActionOption? option)
+    {
+        if (option == null) return;
+        var b = option.Action.Binding;
+        _syncingScrollState = true;
+        if (b.Kind == AuxKind.Scroll)
+        {
+            _pendingScrollAppBinding = null;
+            SelectedScroll = b.Scroll;
+            ScrollAmount = b.ScrollAmount;
+        }
+        else
+        {
+            _pendingScrollAppBinding = b;
+            SelectedScroll = null;
+        }
+        _syncingScrollState = false;
+        SaveCommand.NotifyCanExecuteChanged();
+        SyncScrollState();
+    }
+
+    private void LoadScrollApp(string appKey)
+    {
+        var profile = AppScrollPresets.FindApp(appKey) ?? AppScrollPresets.Apps[0];
+        _selectedScrollAppKey = profile.Key;
+        foreach (var t in ScrollAppTabs)
+            t.IsSelected = string.Equals(t.Key, _selectedScrollAppKey, StringComparison.OrdinalIgnoreCase);
+
+        ScrollAppActions = profile.SingleActions
+            .Select(a => new ScrollAppActionOption(a, PickScrollAppActionCommand))
+            .ToList();
+    }
+
+    private void SyncScrollState()
+    {
+        OnPropertyChanged(nameof(ScrollPreviewText));
+        OnPropertyChanged(nameof(HasScrollPreview));
+
+        var currentAmount = (int)Math.Round(ScrollAmount);
+        if (ScrollSpeedPresets != null)
+        {
+            bool scrollActive = _pendingScrollAppBinding == null && !string.IsNullOrEmpty(SelectedScroll);
+            foreach (var s in ScrollSpeedPresets)
+                s.IsSelected = scrollActive && s.Amount == currentAmount;
+        }
+
+        if (ScrollAppActions != null)
+        {
+            AuxBinding? active = _pendingScrollAppBinding
+                ?? (!string.IsNullOrEmpty(SelectedScroll)
+                    ? new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, SelectedScroll, currentAmount)
+                    : null);
+            foreach (var a in ScrollAppActions)
+                a.IsSelected = active != null && AppScrollPresets.Matches(active, a.Action.Binding);
+        }
+    }
+
     partial void OnSelectedMediaKeyChanged(string? value) => SaveCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -202,8 +295,9 @@ public partial class BindingEditorViewModel : ObservableObject
                                           new AuxCombo(Ctrl, Shift, Alt, SelectedKeyOption?.Value ?? AuxKeyBinding.None),
                                           AuxKeyBinding.None, AuxKeyBinding.None),
             MouseTab => new AuxBinding(AuxKind.Mouse, AuxCombo.Unbound, SelectedMouseButton!, AuxKeyBinding.None),
-            ScrollTab => new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, SelectedScroll!,
-                                        (int)Math.Round(ScrollAmount)),
+            ScrollTab => _pendingScrollAppBinding
+                         ?? new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, SelectedScroll!,
+                                           (int)Math.Round(ScrollAmount)),
             // A media key is a keyboard binding with no modifiers.
             MediaTab => new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, SelectedMediaKey!),
                                        AuxKeyBinding.None, AuxKeyBinding.None),
@@ -498,26 +592,57 @@ public partial class KeyCap : ObservableObject
     }
 }
 
-/// <summary>A predefined scroll speed preset tailored to an app category on the SCROLL tab.</summary>
-public sealed partial class ScrollPresetOption : ObservableObject
+/// <summary>Quick speed preset chip under the Scroll speed slider.</summary>
+public sealed partial class ScrollSpeedPresetOption : ObservableObject
 {
-    public string Title { get; }
-    public string SpeedLabel { get; }
-    public string Subtitle { get; }
+    public string Label { get; }
     public string Description { get; }
     public int Amount { get; }
-    public IRelayCommand<ScrollPresetOption?> PickCommand { get; }
+    public IRelayCommand<ScrollSpeedPresetOption?> PickCommand { get; }
 
     [ObservableProperty] private bool _isSelected;
 
-    public ScrollPresetOption(string title, string speedLabel, string subtitle, string description,
-        int amount, IRelayCommand<ScrollPresetOption?> pickCommand)
+    public ScrollSpeedPresetOption(string label, string description, int amount,
+        IRelayCommand<ScrollSpeedPresetOption?> pickCommand)
     {
-        Title = title;
-        SpeedLabel = speedLabel;
-        Subtitle = subtitle;
+        Label = label;
         Description = description;
         Amount = amount;
+        PickCommand = pickCommand;
+    }
+}
+
+/// <summary>An application category tab under PRESETS BY APP on the SCROLL tab.</summary>
+public sealed partial class ScrollAppTabOption : ObservableObject
+{
+    public string Key { get; }
+    public string Name { get; }
+    public IRelayCommand<ScrollAppTabOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public ScrollAppTabOption(string key, string name, IRelayCommand<ScrollAppTabOption?> pickCommand)
+    {
+        Key = key;
+        Name = name;
+        PickCommand = pickCommand;
+    }
+}
+
+/// <summary>A single action preset under a specific app (Zoom In, Brush Larger, Rotate CW, Scroll Down...).</summary>
+public sealed partial class ScrollAppActionOption : ObservableObject
+{
+    public ScrollAppAction Action { get; }
+    public string Title => Action.Title;
+    public string BindingText => Action.BindingText;
+    public string Description => Action.Description;
+    public IRelayCommand<ScrollAppActionOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public ScrollAppActionOption(ScrollAppAction action, IRelayCommand<ScrollAppActionOption?> pickCommand)
+    {
+        Action = action;
         PickCommand = pickCommand;
     }
 }

@@ -504,4 +504,32 @@ public class TabletDetailViewModelTests
         vm.RelativeXSensitivity = 18.0;
         Assert.DoesNotContain(vm.RelativeSensitivityPresets, p => p.IsSelected);
     }
+
+    [Fact]
+    public async Task WheelAppPreset_AppliesBothDirections_AndRemembersSelectedApp()
+    {
+        var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        settings.Profiles.First().BindingSettings.WheelBindings.Add(new OpenTabletDriver.Desktop.Profiles.WheelBindingSettings
+        {
+            StepSize = 45,
+            ClockwiseActivationThreshold = 45,
+            CounterClockwiseActivationThreshold = 45,
+        });
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        var wheel = Assert.Single(vm.Wheels);
+        var kritaTab = wheel.AppTabs.First(t => t.Key == "krita");
+        kritaTab.PickCommand.Execute(kritaTab);
+        var rotatePair = wheel.AppPairPresets.First(p => p.Pair.Id == "krita-pair-rotate");
+        await rotatePair.PickCommand.ExecuteAsync(rotatePair);
+
+        // RefreshWheels rebuilds WheelEditor; selected app & active preset stay intact, and both stores update.
+        var rebuilt = Assert.Single(vm.Wheels);
+        Assert.True(rebuilt.AppTabs.First(t => t.Key == "krita").IsSelected);
+        Assert.True(rebuilt.AppPairPresets.First(p => p.Pair.Id == "krita-pair-rotate").IsSelected);
+        Assert.Equal("6", rebuilt.Clockwise.Summary);
+        Assert.Equal("4", rebuilt.CounterClockwise.Summary);
+    }
 }

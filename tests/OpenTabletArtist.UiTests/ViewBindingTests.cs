@@ -95,7 +95,9 @@ public class ViewBindingTests
             dlg.Measure(new Avalonia.Size(880, 580));
             dlg.Arrange(new Avalonia.Rect(0, 0, 880, 580));
             Dispatcher.UIThread.RunJobs();
-            Assert.NotEmpty(scrollVm.ScrollPresets);
+            Assert.NotEmpty(scrollVm.ScrollAppTabs);
+            Assert.NotEmpty(scrollVm.ScrollAppActions);
+            Assert.NotEmpty(scrollVm.ScrollSpeedPresets);
             errors.AssertNone($"{nameof(BindingEditorDialog)}.ScrollTab");
             dlg.Close();
         }
@@ -149,6 +151,8 @@ public class ViewBindingTests
             var tabletWin = HarnessTests.Show(tabletView);
             tabletView.FindControl<RadioButton>("WheelsTab")!.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(vm.Wheels[0].AppTabs);
+            Assert.NotEmpty(vm.Wheels[0].AppPairPresets);
             errors.AssertNone($"{nameof(TabletDetailView)}.WheelsTab");
             tabletWin.Close();
         }

@@ -74,6 +74,9 @@ public partial class ButtonBinding : ObservableObject
     /// model, else "Ctrl + Z" / "Left click" / "Scroll up" / "Do nothing".</summary>
     public string Summary => IsOtherBinding && !_applied.IsBound ? OtherLabel : AuxKeyBinding.Describe(_applied);
 
+    /// <summary>The currently saved/applied binding for this row.</summary>
+    public AuxBinding Applied => _applied;
+
     /// <summary>False disables the Edit button (read-only host, or button mapping suspended).</summary>
     public bool CanEdit { get; }
 

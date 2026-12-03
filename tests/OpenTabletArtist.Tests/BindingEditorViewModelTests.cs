@@ -201,34 +201,51 @@ public class BindingEditorViewModelTests
     }
 
     [Fact]
-    public void Scroll_AppPresets_SetAmountPreserveChosenDirection_AndDefaultDirectionWhenUnset()
+    public void Scroll_AppPresets_SelectsPerAppActions_AndSpeedChips()
     {
-        // Unbound -> switch to Scroll tab -> pick an app preset -> defaults to Down so Save becomes enabled.
         var vm = new BindingEditorViewModel(AuxBinding.Unbound, "Wheel CW")
         {
             SelectedTabIndex = BindingEditorViewModel.ScrollTab,
         };
-        var webPreset = vm.ScrollPresets.First(p => p.Amount == 240);
-        webPreset.PickCommand.Execute(webPreset);
 
-        Assert.Equal("Down", vm.SelectedScroll);
-        Assert.Equal(240, vm.ScrollAmount);
-        Assert.True(webPreset.IsSelected);
-        Assert.Equal(1, vm.ScrollPresets.Count(p => p.IsSelected));
+        // Pick Krita -> Brush Larger (]) -> stays on ScrollTab cleanly, saves as Keyboard binding.
+        var kritaTab = vm.ScrollAppTabs.First(t => t.Key == "krita");
+        kritaTab.PickCommand.Execute(kritaTab);
+        var brushLarger = vm.ScrollAppActions.First(a => a.Action.Id == "krita-brush-up");
+        brushLarger.PickCommand.Execute(brushLarger);
+
         Assert.True(vm.CanSave);
+        Assert.True(brushLarger.IsSelected);
+        Assert.Equal("]", vm.ScrollPreviewText);
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(AuxKind.Keyboard, vm.Result!.Kind);
+        Assert.Equal("RightBracket", vm.Result.Combo.Key);
 
-        // If the user already picked a specific direction (e.g., Up or Left), presets keep it intact.
-        vm.SelectedScroll = "Up";
-        var artPreset = vm.ScrollPresets.First(p => p.Amount == 60);
-        artPreset.PickCommand.Execute(artPreset);
+        // Switching to Photoshop -> Zoom In -> Ctrl + Equal
+        var vm2 = new BindingEditorViewModel(AuxBinding.Unbound, "Wheel CW")
+        {
+            SelectedTabIndex = BindingEditorViewModel.ScrollTab,
+        };
+        var psTab = vm2.ScrollAppTabs.First(t => t.Key == "photoshop");
+        psTab.PickCommand.Execute(psTab);
+        var zoomIn = vm2.ScrollAppActions.First(a => a.Action.Id == "ps-zoom-in");
+        zoomIn.PickCommand.Execute(zoomIn);
 
-        Assert.Equal("Up", vm.SelectedScroll);
-        Assert.Equal(60, vm.ScrollAmount);
-        Assert.True(artPreset.IsSelected);
-        Assert.False(webPreset.IsSelected);
+        vm2.SaveCommand.Execute(null);
+        Assert.Equal(AuxKind.Keyboard, vm2.Result!.Kind);
+        Assert.True(vm2.Result.Combo.Ctrl);
+        Assert.Equal("Equal", vm2.Result.Combo.Key);
 
-        // Dragging the slider to a custom non-preset value clears preset selection.
-        vm.ScrollAmount = 210;
-        Assert.DoesNotContain(vm.ScrollPresets, p => p.IsSelected);
+        // Speed quick chips set MouseScroll speed & default to Down if unset.
+        var fastChip = vm2.ScrollSpeedPresets.First(c => c.Amount == 240);
+        fastChip.PickCommand.Execute(fastChip);
+
+        Assert.Equal("Down", vm2.SelectedScroll);
+        Assert.Equal(240, vm2.ScrollAmount);
+        Assert.True(fastChip.IsSelected);
+        vm2.SaveCommand.Execute(null);
+        Assert.Equal(AuxKind.Scroll, vm2.Result!.Kind);
+        Assert.Equal("Down", vm2.Result.Scroll);
+        Assert.Equal(240, vm2.Result.ScrollAmount);
     }
 }

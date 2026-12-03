@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using OpenTabletArtist.Domain;
 
 namespace OpenTabletArtist.ViewModels;
 
@@ -15,6 +18,8 @@ namespace OpenTabletArtist.ViewModels;
 public partial class WheelEditor : ObservableObject
 {
     private readonly Func<int, bool, double, Task>? _applyThreshold;
+    private readonly Func<int, AuxBinding, AuxBinding, Task>? _applyPair;
+    private readonly Action<int, string>? _onAppSelected;
     private readonly double _wheelSteps;   // StepCount (360 / step°); 0 when unknown
     private int? _lastPosition;
     private double _relAccum;               // running synthetic position for relative wheels (in steps)
@@ -55,7 +60,10 @@ public partial class WheelEditor : ObservableObject
     public WheelEditor(int wheelIndex, string title, bool showTitle,
         ButtonBinding clockwise, ButtonBinding counterClockwise, IReadOnlyList<ButtonBinding> buttons,
         double clockwiseThreshold, double counterClockwiseThreshold, double? stepSizeDegrees,
-        Func<int, bool, double, Task>? applyThreshold)
+        Func<int, bool, double, Task>? applyThreshold,
+        Func<int, AuxBinding, AuxBinding, Task>? applyPair = null,
+        string? initialAppKey = null,
+        Action<int, string>? onAppSelected = null)
     {
         WheelIndex = wheelIndex;
         Title = title;
@@ -64,6 +72,16 @@ public partial class WheelEditor : ObservableObject
         CounterClockwise = counterClockwise;
         Buttons = buttons;
         _applyThreshold = applyThreshold;
+        _applyPair = applyPair;
+        _onAppSelected = onAppSelected;
+
+        AppTabs = AppScrollPresets.Apps
+            .Select(a => new WheelAppTabOption(a.Key, a.Name, SelectAppCommand))
+            .ToList();
+        var chosenKey = initialAppKey
+            ?? AppScrollPresets.DetectAppKey(clockwise.Applied, counterClockwise.Applied)
+            ?? AppScrollPresets.Apps[0].Key;
+        SelectAppKey(chosenKey, notifyHost: false);
 
         if (stepSizeDegrees is > 0 and double step)
         {
@@ -200,5 +218,89 @@ public partial class WheelEditor : ObservableObject
             TurningClockwise = false;
             TurningCounterClockwise = false;
         }
+    }
+
+    // ── Huion-style per-app pair presets ────────────────────────────────────────
+
+    public IReadOnlyList<WheelAppTabOption> AppTabs { get; }
+    [ObservableProperty] private IReadOnlyList<WheelPairPresetOption> _appPairPresets = Array.Empty<WheelPairPresetOption>();
+
+    private string _selectedAppKey = "";
+
+    [RelayCommand]
+    private void SelectApp(WheelAppTabOption? tab)
+    {
+        if (tab == null) return;
+        SelectAppKey(tab.Key, notifyHost: true);
+    }
+
+    private void SelectAppKey(string key, bool notifyHost)
+    {
+        var profile = AppScrollPresets.FindApp(key) ?? AppScrollPresets.Apps[0];
+        _selectedAppKey = profile.Key;
+        if (notifyHost) _onAppSelected?.Invoke(WheelIndex, _selectedAppKey);
+
+        foreach (var tab in AppTabs)
+            tab.IsSelected = string.Equals(tab.Key, _selectedAppKey, StringComparison.OrdinalIgnoreCase);
+
+        var cw = Clockwise.Applied;
+        var ccw = CounterClockwise.Applied;
+        AppPairPresets = profile.WheelPairs
+            .Select(p =>
+            {
+                bool active = !Clockwise.IsOtherBinding && !CounterClockwise.IsOtherBinding &&
+                              ((AppScrollPresets.Matches(cw, p.Clockwise) && AppScrollPresets.Matches(ccw, p.CounterClockwise))
+                               || (AppScrollPresets.Matches(cw, p.CounterClockwise) && AppScrollPresets.Matches(ccw, p.Clockwise)));
+                return new WheelPairPresetOption(p, ApplyPairPresetCommand) { IsSelected = active };
+            })
+            .ToList();
+    }
+
+    [RelayCommand]
+    private async Task ApplyPairPreset(WheelPairPresetOption? option)
+    {
+        if (option == null || _applyPair == null) return;
+        _onAppSelected?.Invoke(WheelIndex, _selectedAppKey);
+        await _applyPair(WheelIndex, option.Pair.Clockwise, option.Pair.CounterClockwise);
+    }
+
+    [RelayCommand]
+    private async Task SwapDirections()
+    {
+        if (_applyPair == null) return;
+        await _applyPair(WheelIndex, CounterClockwise.Applied, Clockwise.Applied);
+    }
+}
+
+public sealed partial class WheelAppTabOption : ObservableObject
+{
+    public string Key { get; }
+    public string Name { get; }
+    public IRelayCommand<WheelAppTabOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public WheelAppTabOption(string key, string name, IRelayCommand<WheelAppTabOption?> pickCommand)
+    {
+        Key = key;
+        Name = name;
+        PickCommand = pickCommand;
+    }
+}
+
+public sealed partial class WheelPairPresetOption : ObservableObject
+{
+    public ScrollAppPairPreset Pair { get; }
+    public string Title => Pair.Title;
+    public string Summary => Pair.Summary;
+    public string Description => Pair.Description;
+    public IRelayCommand<WheelPairPresetOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public WheelPairPresetOption(ScrollAppPairPreset pair, IRelayCommand<WheelPairPresetOption?> pickCommand)
+    {
+        Pair = pair;
+        PickCommand = pickCommand;
     }
 }

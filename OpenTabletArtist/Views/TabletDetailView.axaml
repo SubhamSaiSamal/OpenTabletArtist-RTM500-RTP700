@@ -863,6 +863,61 @@
                                             <ContentControl Content="{Binding CounterClockwise}"
                                                             ContentTemplate="{StaticResource WheelBindingRow}" />
 
+                                            <Border Classes="wheelRowDivider" />
+
+                                            <!-- Huion-style app presets: pick an app (Krita, Photoshop, Clip Studio, ...)
+                                                 then apply a paired CW + CCW wheel/strip preset in one click. -->
+                                            <StackPanel Spacing="6" Margin="0,8,0,6" IsEnabled="{Binding CanEdit}">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Grid.Column="0" Text="APP PRESETS" Classes="SectionLabel"
+                                                               VerticalAlignment="Center" />
+                                                    <Button Grid.Column="1" Content="Swap CW ↔ CCW"
+                                                            Command="{Binding SwapDirectionsCommand}"
+                                                            Theme="{StaticResource GhostButton}" Padding="8,3"
+                                                            FontSize="{DynamicResource TypeCaptionSize}"
+                                                            ToolTip.Tip="Swap clockwise and counter-clockwise bindings." />
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding AppTabs}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Theme="{StaticResource PresetButton}"
+                                                                    Classes.selected="{Binding IsSelected}"
+                                                                    Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                                                    Content="{Binding Name}"
+                                                                    FontWeight="SemiBold"
+                                                                    FontSize="{DynamicResource TypeCaptionSize}"
+                                                                    Padding="8,4" Margin="0,0,5,5" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <ItemsControl ItemsSource="{Binding AppPairPresets}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Theme="{StaticResource PresetButton}"
+                                                                    Classes.selected="{Binding IsSelected}"
+                                                                    Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                                                    ToolTip.Tip="{Binding Description}"
+                                                                    Padding="9,5" Margin="0,0,6,6">
+                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                                               FontSize="{DynamicResource TypeCaptionSize}" />
+                                                                    <TextBlock Text="{Binding Summary}"
+                                                                               FontFamily="{DynamicResource MonoFontFamily}"
+                                                                               FontSize="{DynamicResource TypeCaptionSize}"
+                                                                               Foreground="{DynamicResource AccentBrush}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+
                                             <Border Classes="wheelRowDivider" IsVisible="{Binding CanEdit}" />
 
                                             <!-- Per-direction activation thresholds, snapped to whole wheel steps. -->

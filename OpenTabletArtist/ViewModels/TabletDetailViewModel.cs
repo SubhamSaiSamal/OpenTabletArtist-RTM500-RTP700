@@ -1232,8 +1232,9 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         AuxButtons = newAuxButtons;
         NoAuxButtons = newAuxButtons.Count == 0;
         ShowAuxControls = newAuxButtons.Count > 0 && _applyAction != null;
+        SyncTabletButtonPresets();
 
-        // Wheel bindings — rotation (CW/CCW) + wheel buttons + thresholds per wheel.
+        // Wheel bindings — rotation (Slide down / Slide up) + strip buttons + thresholds.
         RefreshWheels();
 
         // Filters + raw JSON view (also refreshed after a dynamics toggle/edit persists, so the
@@ -1362,6 +1363,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         PenButton1Row = buttons.ElementAtOrDefault(0);
         PenButton2Row = buttons.ElementAtOrDefault(1);
         PenButton3Row = buttons.ElementAtOrDefault(2);
+        SyncPenButtonPresets(bindings.PenButtons);
     }
 
     /// <summary>Under Windows Ink every barrel button is the same Barrel bit, so two buttons both set to the
@@ -1477,6 +1479,73 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         });
     }
 
+    // ── Tablet & Pen Button Default Presets ─────────────────────────────────────
+
+    private IReadOnlyList<TabletButtonPresetOption>? _tabletButtonPresets;
+    public IReadOnlyList<TabletButtonPresetOption> TabletButtonPresets =>
+        _tabletButtonPresets ??= ButtonPresets.TabletPresets
+            .Select(p => new TabletButtonPresetOption(p, ApplyTabletButtonPresetCommand))
+            .ToList();
+
+    [RelayCommand]
+    private async Task ApplyTabletButtonPreset(TabletButtonPresetOption? option)
+    {
+        if (option == null || !AuxButtonsEnabled) return;
+        await ApplySettingsChange(p =>
+        {
+            var aux = p.BindingSettings.AuxButtons;
+            int count = Math.Min(aux.Count, option.Preset.Buttons.Count);
+            for (int i = 0; i < count; i++)
+                aux[i] = AuxKeyBinding.MakeBinding(option.Preset.Buttons[i])!;
+        });
+    }
+
+    [RelayCommand]
+    private async Task ClearAllAuxButtons()
+    {
+        if (!AuxButtonsEnabled) return;
+        await ApplySettingsChange(p =>
+        {
+            var aux = p.BindingSettings.AuxButtons;
+            for (int i = 0; i < aux.Count; i++)
+                aux[i] = null!;
+        });
+    }
+
+    private void SyncTabletButtonPresets()
+    {
+        if (_tabletButtonPresets == null) return;
+        foreach (var item in _tabletButtonPresets)
+            item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(AuxButtons, item.Preset);
+    }
+
+    private IReadOnlyList<PenButtonPresetOption>? _penButtonPresets;
+    public IReadOnlyList<PenButtonPresetOption> PenButtonPresets =>
+        _penButtonPresets ??= ButtonPresets.PenPresets
+            .Select(p => new PenButtonPresetOption(p, ApplyPenButtonPresetCommand))
+            .ToList();
+
+    [RelayCommand]
+    private async Task ApplyPenButtonPreset(PenButtonPresetOption? option)
+    {
+        if (option == null || _applyAction == null) return;
+        await ApplySettingsChange(p =>
+        {
+            var pen = p.BindingSettings.PenButtons;
+            int count = Math.Min(pen.Count, option.Preset.Slots.Count);
+            for (int i = 0; i < count; i++)
+                pen[i] = ButtonPresets.BuildPenSlotStore(option.Preset.Slots[i], i + 1)!;
+        });
+    }
+
+    private void SyncPenButtonPresets(IReadOnlyList<PluginSettingStore?>? current = null)
+    {
+        if (_penButtonPresets == null) return;
+        var stores = current ?? _profile.BindingSettings.PenButtons.ToList();
+        foreach (var item in _penButtonPresets)
+            item.IsSelected = ButtonPresets.MatchesPenPreset(stores, item.Preset);
+    }
+
     // ── Wheel tab: rotation bindings (CW/CCW), wheel buttons, thresholds, live flash ──
     // Reuses the ExpressKeys ButtonBinding editor — each rotation/button is a single OTD
     // PluginSettingStore, exactly what AuxKeyBinding.Read/MakeBinding handle.
@@ -1540,21 +1609,21 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             // Intuos Pro ring's position increments counter-clockwise), so our "Clockwise" maps to
             // OTD's CounterClockwiseRotation and vice versa. WheelEditor's live flash is inverted to
             // match, and PersistThresholdsAsync swaps the threshold fields the same way.
-            var cw = MakeWheelRow(wi, "Clockwise", ws.CounterClockwiseRotation, canEdit,
+            var cw = MakeWheelRow(wi, "Slide down", ws.CounterClockwiseRotation, canEdit,
                 (_, b) => ApplyWheelRotationAsync(wi, false, b));
-            var ccw = MakeWheelRow(wi, "Counter-clockwise", ws.ClockwiseRotation, canEdit,
+            var ccw = MakeWheelRow(wi, "Slide up", ws.ClockwiseRotation, canEdit,
                 (_, b) => ApplyWheelRotationAsync(wi, true, b));
             var buttons = new List<ButtonBinding>();
             for (int b = 0; b < ws.WheelButtons.Count; b++)
             {
                 int bi = b;
-                var label = ws.WheelButtons.Count > 1 ? $"Button {b + 1}" : "Wheel button";
+                var label = ws.WheelButtons.Count > 1 ? $"Button {b + 1}" : "Strip button";
                 buttons.Add(MakeWheelRow(wi, label, ws.WheelButtons[b], canEdit,
                     (_, bind) => ApplyWheelButtonAsync(wi, bi, bind)));
             }
             list.Add(new WheelEditor(
                 wheelIndex: wi,
-                title: multi ? $"Wheel {w + 1}" : "Wheel",
+                title: multi ? $"Touch strip {w + 1}" : "Touch strip",
                 showTitle: multi,
                 clockwise: cw, counterClockwise: ccw, buttons: buttons,
                 clockwiseThreshold: ws.CounterClockwiseActivationThreshold,       // physical CW ↔ OTD CCW
@@ -1844,6 +1913,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     [ObservableProperty] private PenSwitchRowViewModel? _penEraserRow;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPenButtons))]
+    [NotifyPropertyChangedFor(nameof(CanEditPenButtonPresets))]
     private PenButtonRowViewModel? _penButton1Row;
     [ObservableProperty] private PenButtonRowViewModel? _penButton2Row;
     [ObservableProperty] private PenButtonRowViewModel? _penButton3Row;
@@ -1859,6 +1929,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     /// <summary>True when the pen has at least one barrel button — gates the PEN BUTTONS tab (#494), so
     /// pens with none don't show an empty tab.</summary>
     public bool HasPenButtons => PenButton1Row != null;
+    public bool CanEditPenButtonPresets => _applyAction != null && HasPenButtons;
 
     [ObservableProperty] private string _auxButtonCount = "0";
     [ObservableProperty] private bool _noAuxButtons;
@@ -2633,6 +2704,41 @@ public sealed partial class RelativeSensitivityPresetOption : ObservableObject
         ValueLabel = valueLabel;
         Sensitivity = sensitivity;
         Description = description;
+        PickCommand = pickCommand;
+    }
+}
+
+/// <summary>One default preset pack for a tablet's express keys (Button 1–4+).</summary>
+public sealed partial class TabletButtonPresetOption : ObservableObject
+{
+    public TabletButtonPreset Preset { get; }
+    public string Title => Preset.Title;
+    public string Category => Preset.Category;
+    public string Description => Preset.Description;
+    public IAsyncRelayCommand<TabletButtonPresetOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public TabletButtonPresetOption(TabletButtonPreset preset, IAsyncRelayCommand<TabletButtonPresetOption?> pickCommand)
+    {
+        Preset = preset;
+        PickCommand = pickCommand;
+    }
+}
+
+/// <summary>One default preset pack for pen barrel buttons.</summary>
+public sealed partial class PenButtonPresetOption : ObservableObject
+{
+    public PenButtonPreset Preset { get; }
+    public string Title => Preset.Title;
+    public string Description => Preset.Description;
+    public IAsyncRelayCommand<PenButtonPresetOption?> PickCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public PenButtonPresetOption(PenButtonPreset preset, IAsyncRelayCommand<PenButtonPresetOption?> pickCommand)
+    {
+        Preset = preset;
         PickCommand = pickCommand;
     }
 }

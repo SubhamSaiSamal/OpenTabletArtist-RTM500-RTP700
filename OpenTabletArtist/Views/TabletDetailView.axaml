@@ -221,7 +221,7 @@
                              IsVisible="{Binding HasAreaMapping}" />
                 <RadioButton Content="buttons" x:Name="ButtonsTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1" />
-                <RadioButton Content="wheels" x:Name="WheelsTab"
+                <RadioButton Content="touch strip" x:Name="WheelsTab"
                              Theme="{StaticResource PivotTab}" Margin="0,1,26,1"
                              IsVisible="{Binding HasWheels}" />
                 <!-- #318: Hover-limit feature hidden temporarily while its behavior is validated. The
@@ -786,6 +786,43 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <!-- Default preset packs for tablet buttons (Drawing + General), plus Clear all. -->
+                <StackPanel Margin="0,16,0,0" Spacing="8"
+                            IsVisible="{Binding ShowAuxControls}"
+                            IsEnabled="{Binding AuxButtonsEnabled}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="DEFAULT PRESETS" Classes="SectionLabel"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Clear all"
+                                Command="{Binding ClearAllAuxButtonsCommand}"
+                                Theme="{StaticResource GhostButton}" Padding="10,4"
+                                FontSize="{DynamicResource TypeCaptionSize}"
+                                ToolTip.Tip="Unbind all tablet express keys." />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding TabletButtonPresets}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Theme="{StaticResource PresetButton}"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                        ToolTip.Tip="{Binding Description}"
+                                        Padding="10,6" Margin="0,0,8,8">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                   FontSize="{DynamicResource TypeCaptionSize}" />
+                                        <TextBlock Text="{Binding Category}"
+                                                   FontSize="{DynamicResource TypeCaptionSize}"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
                 <!-- Empty state when the tablet has no auxiliary buttons. -->
                 <ctrl:Section IsVisible="{Binding NoAuxButtons}">
                     <TextBlock Text="No auxiliary buttons configured"
@@ -823,16 +860,16 @@
                      #wheel-row-actions.) Each wheel still labels itself, when there is more than one. -->
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,10"
                             HorizontalAlignment="Left" IsVisible="{Binding ShowWheelControls}">
-                    <TextBlock Text="Enable wheels" VerticalAlignment="Center"
+                    <TextBlock Text="Enable touch strip" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                     <ToggleSwitch IsChecked="{Binding WheelEnabled}" OnContent="" OffContent=""
                                   MinWidth="0" VerticalAlignment="Center"
-                                  ToolTip.Tip="Turn all wheel bindings on or off. Your mappings are kept and restored when you turn them back on." />
+                                  ToolTip.Tip="Turn all touch strip bindings on or off. Your mappings are kept and restored when you turn them back on." />
                 </StackPanel>
 
-                <!-- One card per wheel: the live gauge on the left, and every mapping for that wheel
-                     (clockwise + counter-clockwise actions with sensitivity, and the wheel button)
-                     grouped on the right — so a wheel is a single self-contained unit (#310). -->
+                <!-- One card per touch strip/wheel: the vertical live bar on the left, and every mapping
+                     for that strip (slide down + slide up actions, app presets, and thresholds) grouped
+                     on the right (#310). -->
                 <ItemsControl ItemsSource="{Binding Wheels}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -842,40 +879,40 @@
                                                IsVisible="{Binding ShowTitle}" Margin="0,0,0,6" />
 
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                                        <!-- Live gauge: marker + fading trail + current angle. -->
+                                        <!-- Live vertical strip gauge: line track + marker + fading trail. -->
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                             <ctrl:WheelGauge Position="{Binding LivePosition}"
                                                              TurningClockwise="{Binding TurningClockwise}"
                                                              TurningCounterClockwise="{Binding TurningCounterClockwise}"
                                                              AccentBrush="{DynamicResource AccentBrush}"
-                                                             Width="104" Height="104" HorizontalAlignment="Center" />
+                                                             Width="64" Height="156" HorizontalAlignment="Center" />
                                         </StackPanel>
 
-                                        <!-- All mappings for this wheel, as flat rows in the one card. -->
+                                        <!-- All mappings for this strip, as flat rows in the one card. -->
                                         <StackPanel Grid.Column="1" MinWidth="0">
-                                            <!-- Clockwise binding. -->
+                                            <!-- Slide down / Clockwise binding. -->
                                             <ContentControl Content="{Binding Clockwise}"
                                                             ContentTemplate="{StaticResource WheelBindingRow}" />
 
                                             <Border Classes="wheelRowDivider" />
 
-                                            <!-- Counter-clockwise binding. -->
+                                            <!-- Slide up / Counter-clockwise binding. -->
                                             <ContentControl Content="{Binding CounterClockwise}"
                                                             ContentTemplate="{StaticResource WheelBindingRow}" />
 
                                             <Border Classes="wheelRowDivider" />
 
                                             <!-- Huion-style app presets: pick an app (Krita, Photoshop, Clip Studio, ...)
-                                                 then apply a paired CW + CCW wheel/strip preset in one click. -->
+                                                 then apply a paired Slide down + Slide up preset in one click. -->
                                             <StackPanel Spacing="6" Margin="0,8,0,6" IsEnabled="{Binding CanEdit}">
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <TextBlock Grid.Column="0" Text="APP PRESETS" Classes="SectionLabel"
                                                                VerticalAlignment="Center" />
-                                                    <Button Grid.Column="1" Content="Swap CW ↔ CCW"
+                                                    <Button Grid.Column="1" Content="Swap ↓ ↔ ↑"
                                                             Command="{Binding SwapDirectionsCommand}"
                                                             Theme="{StaticResource GhostButton}" Padding="8,3"
                                                             FontSize="{DynamicResource TypeCaptionSize}"
-                                                            ToolTip.Tip="Swap clockwise and counter-clockwise bindings." />
+                                                            ToolTip.Tip="Swap the Slide down and Slide up bindings." />
                                                 </Grid>
                                                 <ItemsControl ItemsSource="{Binding AppTabs}">
                                                     <ItemsControl.ItemsPanel>
@@ -920,9 +957,9 @@
 
                                             <Border Classes="wheelRowDivider" IsVisible="{Binding CanEdit}" />
 
-                                            <!-- Per-direction activation thresholds, snapped to whole wheel steps. -->
+                                            <!-- Per-direction activation thresholds, snapped to whole steps. -->
                                             <StackPanel Spacing="6" Margin="0,8,0,6" IsVisible="{Binding CanEdit}">
-                                                <ctrl:LabeledSlider Label="CW step threshold" LabelWidth="120"
+                                                <ctrl:LabeledSlider Label="Slide down threshold" LabelWidth="136"
                                                                     Minimum="{Binding ThresholdMin}"
                                                                     Maximum="{Binding ThresholdMax}"
                                                                     TickFrequency="{Binding ThresholdTick}"
@@ -932,9 +969,9 @@
                                                                     Value="{Binding ClockwiseThreshold}"
                                                                     DefaultValue="{Binding ThresholdMin}"
                                                                     ValueTextOverride="{Binding ClockwiseThresholdText}"
-                                                                    Monospace="True" ValueWidth="136"
-                                                                    ToolTip.Tip="How far to slide/turn before a Clockwise step fires." />
-                                                <ctrl:LabeledSlider Label="CCW step threshold" LabelWidth="120"
+                                                                    Monospace="True" ValueWidth="156"
+                                                                    ToolTip.Tip="How far to slide down before triggering the action." />
+                                                <ctrl:LabeledSlider Label="Slide up threshold" LabelWidth="136"
                                                                     Minimum="{Binding ThresholdMin}"
                                                                     Maximum="{Binding ThresholdMax}"
                                                                     TickFrequency="{Binding ThresholdTick}"
@@ -944,8 +981,8 @@
                                                                     Value="{Binding CounterClockwiseThreshold}"
                                                                     DefaultValue="{Binding ThresholdMin}"
                                                                     ValueTextOverride="{Binding CounterClockwiseThresholdText}"
-                                                                    Monospace="True" ValueWidth="136"
-                                                                    ToolTip.Tip="How far to slide/turn before a Counter-clockwise step fires." />
+                                                                    Monospace="True" ValueWidth="156"
+                                                                    ToolTip.Tip="How far to slide up before triggering the action." />
                                             </StackPanel>
 
                                             <!-- Wheel button(s), each its own row under a hairline. -->
@@ -972,14 +1009,14 @@
             <!-- What a wheel binding is. Always shown: the pivot itself is hidden when the tablet
                  reports no wheel, so reaching this tab means there is one. -->
             <StackPanel Width="300" VerticalAlignment="Top">
-                <TextBlock Classes="Display section" Text="about wheels" Margin="0,0,0,8" />
+                <TextBlock Classes="Display section" Text="about touch strip" Margin="0,0,0,8" />
                 <StackPanel Spacing="10">
                     <TextBlock TextWrapping="Wrap"
-                               Text="A wheel, dial or touch ring on the tablet. Turning it one way and the other are bound separately, and a wheel with its own button gets a row for that too." />
+                               Text="A touch strip, scrollbar or dial on the tablet. Sliding down and sliding up are bound separately, or you can apply a matching pair under App Presets in one click." />
                     <TextBlock TextWrapping="Wrap"
-                               Text="Turn the wheel and the gauge follows it live — a quick way to see the tablet is reporting before you bind anything to it." />
+                               Text="Slide along the strip and the vertical bar follows it live — a quick way to verify input before binding anything to it." />
                     <TextBlock TextWrapping="Wrap"
-                               Text="Enable wheels switches every binding off without deleting anything. Turn it back on and your mappings return." />
+                               Text="Enable touch strip switches every binding off without deleting anything. Turn it back on and your mappings return." />
                 </StackPanel>
             </StackPanel>
             </WrapPanel>

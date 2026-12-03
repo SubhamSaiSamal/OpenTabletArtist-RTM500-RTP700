@@ -116,6 +116,8 @@ public class ViewBindingTests
                     RelativeModeSettings = RelativeModeSettings.GetDefaults(),
                     BindingSettings = new BindingSettings
                     {
+                        AuxButtons = [null!, null!, null!, null!],
+                        PenButtons = [null!, null!],
                         WheelBindings =
                         [
                             new WheelBindingSettings
@@ -149,12 +151,24 @@ public class ViewBindingTests
         {
             var tabletView = new TabletDetailView { DataContext = vm };
             var tabletWin = HarnessTests.Show(tabletView);
+            tabletView.FindControl<RadioButton>("ButtonsTab")!.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(vm.TabletButtonPresets);
             tabletView.FindControl<RadioButton>("WheelsTab")!.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
             Assert.NotEmpty(vm.Wheels[0].AppTabs);
             Assert.NotEmpty(vm.Wheels[0].AppPairPresets);
-            errors.AssertNone($"{nameof(TabletDetailView)}.WheelsTab");
+            errors.AssertNone($"{nameof(TabletDetailView)}.ButtonsAndTouchStrip");
             tabletWin.Close();
+        }
+
+        using (var errors = BindingErrors.Capture())
+        {
+            var penBtns = new PenButtonsView { DataContext = vm };
+            var penBtnsWin = HarnessTests.Show(penBtns);
+            Assert.NotEmpty(vm.PenButtonPresets);
+            errors.AssertNone($"{nameof(PenButtonsView)}.Presets");
+            penBtnsWin.Close();
         }
     }
 }

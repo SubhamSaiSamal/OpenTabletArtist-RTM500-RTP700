@@ -107,9 +107,12 @@ public partial class WheelEditor : ObservableObject
 
     private double Clamp(double v) => v < ThresholdMin ? ThresholdMin : v > ThresholdMax ? ThresholdMax : v;
 
-    private string ThresholdText(double deg) => HasStepInfo
-        ? $"{deg:0}° · every {Math.Max(1, Math.Round(deg / ThresholdTick)):0} step(s)"
-        : $"{deg:0}°";
+    private string ThresholdText(double deg)
+    {
+        if (!HasStepInfo) return $"{deg:0}°";
+        double steps = Math.Max(1, Math.Round(deg / ThresholdTick));
+        return $"{deg:0}° · every {steps:0} {(steps == 1 ? "step" : "steps")}";
+    }
 
     partial void OnClockwiseThresholdChanged(double value)
     {

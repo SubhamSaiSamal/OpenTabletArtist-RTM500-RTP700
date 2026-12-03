@@ -179,10 +179,10 @@ public static class AppScrollPresets
             ],
             WheelPairs:
             [
-                new("bl-pair-zoom", "Viewport Zoom", "Num + / -", "CW: Zoom in (+) · CCW: Zoom out (-)", Key("Add"), Key("Subtract")),
-                new("bl-pair-frame", "Timeline Frames", "→ / ←", "CW: Next frame (Right) · CCW: Prev frame (Left)", Key("Right"), Key("Left")),
-                new("bl-pair-sculpt", "Sculpt Size", "] / [", "CW: Increase (]) · CCW: Decrease ([) brush", Key("RightBracket"), Key("LeftBracket")),
-                new("bl-pair-scroll", "UI Scroll", "1× ↓ / ↑", "Standard outliner & properties scroll (120)", Scroll("Down", 120), Scroll("Up", 120)),
+                new("bl-pair-zoom", "Viewport Zoom", "Num + / -", "Slide down: Zoom in (+) · Slide up: Zoom out (-)", Key("Add"), Key("Subtract")),
+                new("bl-pair-frame", "Timeline Frames", "→ / ←", "Slide down: Next frame (Right) · Slide up: Prev frame (Left)", Key("Right"), Key("Left")),
+                new("bl-pair-sculpt", "Sculpt Size", "] / [", "Slide down: Increase (]) · Slide up: Decrease ([) brush", Key("RightBracket"), Key("LeftBracket")),
+                new("bl-pair-scroll", "Outliner Scroll", "1.5× ↓ / ↑", "Smooth outliner & properties scroll (180)", Scroll("Down", 180), Scroll("Up", 180)),
             ]),
         new(
             Key: "figma",

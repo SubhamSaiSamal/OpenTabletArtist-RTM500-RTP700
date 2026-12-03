@@ -532,4 +532,52 @@ public class TabletDetailViewModelTests
         Assert.Equal("6", rebuilt.Clockwise.Summary);
         Assert.Equal("4", rebuilt.CounterClockwise.Summary);
     }
+
+    [Fact]
+    public async Task TabletAndPenButtonPresets_ApplyHighlightAndClear()
+    {
+        var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        var bs = settings.Profiles.First().BindingSettings;
+        bs.AuxButtons = new PluginSettingStoreCollection { null!, null!, null!, null! };
+        bs.PenButtons = new PluginSettingStoreCollection { null!, null! };
+
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        // 1. Tablet Buttons preset pack (Krita) populates all 4 aux buttons and marks Krita selected.
+        var krita = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-krita");
+        await krita.PickCommand.ExecuteAsync(krita);
+
+        Assert.True(krita.IsSelected);
+        Assert.Equal(4, vm.AuxButtons.Count);
+        Assert.Equal("Ctrl + Z", vm.AuxButtons[0].Summary);
+        Assert.Equal("Space", vm.AuxButtons[2].Summary);
+
+        // Switching to Browser overwrites all 4 and flips highlight.
+        var browser = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-browser");
+        await browser.PickCommand.ExecuteAsync(browser);
+        Assert.True(browser.IsSelected);
+        Assert.False(krita.IsSelected);
+        Assert.Equal("Alt + Left", vm.AuxButtons[0].Summary);
+
+        // Clear All resets all 4 aux buttons to Do nothing and clears preset highlight.
+        await vm.ClearAllAuxButtonsCommand.ExecuteAsync(null);
+        Assert.All(vm.AuxButtons, b => Assert.Equal("Do nothing", b.Summary));
+        Assert.DoesNotContain(vm.TabletButtonPresets, p => p.IsSelected);
+
+        // 2. Pen Buttons presets work cleanly in Windows Ink mode without hazards.
+        var drawPan = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-draw-pan");
+        await drawPan.PickCommand.ExecuteAsync(drawPan);
+        Assert.True(drawPan.IsSelected);
+        Assert.True(vm.PenButtonRows[0].IsDefaultAction);
+        Assert.True(vm.PenButtonRows[1].IsShortcut);
+        Assert.Equal("Space", vm.PenButtonRows[1].Summary);
+        Assert.All(vm.PenButtonRows, r => Assert.False(r.HasWarning));
+
+        var native = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-native");
+        await native.PickCommand.ExecuteAsync(native);
+        Assert.True(native.IsSelected);
+        Assert.All(vm.PenButtonRows, r => Assert.True(r.IsDefaultAction));
+    }
 }

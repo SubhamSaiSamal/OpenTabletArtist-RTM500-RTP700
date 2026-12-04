@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32;
 
@@ -49,6 +50,7 @@ public static class StartupService
         return StartupRegistryState.Unsupported;
     }
 
+    [SupportedOSPlatform("windows")]
     private static StartupRegistryState GetWindowsState()
     {
         try
@@ -179,6 +181,7 @@ public static class StartupService
         return false;
     }
 
+    [SupportedOSPlatform("windows")]
     private static bool SetWindowsEnabled(bool enabled)
     {
         try

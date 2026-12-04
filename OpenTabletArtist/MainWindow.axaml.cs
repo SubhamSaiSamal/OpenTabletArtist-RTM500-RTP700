@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -155,6 +156,8 @@ public partial class MainWindow : Window
     /// and by a second app instance asking the running one to come forward (#191).</summary>
     public void BringToFront()
     {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.MainWindow ??= this;
         Show();
         WindowState = WindowState.Normal;
         Activate();

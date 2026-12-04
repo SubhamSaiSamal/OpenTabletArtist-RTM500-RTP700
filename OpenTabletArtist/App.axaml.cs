@@ -1,6 +1,9 @@
+using System;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using OpenTabletArtist.Services;
 
 namespace OpenTabletArtist;
@@ -27,12 +30,14 @@ public partial class App : Application
         {
             // Closing the window hides it to the tray and the app keeps running, so we own exit
             // explicitly (the tray's Quit calls Shutdown). (#72)
-            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             var window = new MainWindow();
-            desktop.MainWindow = window;
-            if (!Program.LaunchInBackground)
-                window.Show();
+            AttachMainWindow(
+                window,
+                w => desktop.MainWindow = w,
+                () => desktop.MainWindow,
+                Program.LaunchInBackground);
 
             if (window.DataContext is ViewModels.MainViewModel vm)
                 _tray = new AppTray(desktop, window, vm.Connection, vm.DeviceData, vm.SettingsCoordinator,
@@ -46,9 +51,36 @@ public partial class App : Application
             // When a second instance is launched, it signals this (primary) one to surface instead of
             // opening a duplicate window (#191). The signal arrives off the UI thread — marshal first.
             Program.Instance.ListenForActivation(() =>
-                Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront));
+                Dispatcher.UIThread.Post(window.BringToFront));
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Attaches <paramref name="window"/> to the desktop lifetime (#381). On normal launches, assigns
+    /// <c>MainWindow</c> and shows it immediately; for <c>--background</c>, defers assigning
+    /// <c>MainWindow</c> until the dispatcher loop is active because Avalonia's
+    /// <c>ClassicDesktopStyleApplicationLifetime.StartCore</c> unconditionally calls
+    /// <c>MainWindow?.Show()</c> right after <see cref="OnFrameworkInitializationCompleted"/> returns.
+    /// </summary>
+    internal static void AttachMainWindow(
+        Window window,
+        Action<Window> assignMainWindow,
+        Func<Window?> getMainWindow,
+        bool launchInBackground)
+    {
+        if (!launchInBackground)
+        {
+            assignMainWindow(window);
+            window.Show();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (getMainWindow() is null)
+                assignMainWindow(window);
+        }, DispatcherPriority.Background);
     }
 }

@@ -1503,9 +1503,10 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
 
     private string SelectButtonApp(string appKey, ref string? cachedKey, string preferenceKey,
-        IReadOnlyList<ButtonAppTabOption>? tabs)
+        IReadOnlyList<ButtonAppTabOption>? tabs, out bool changed)
     {
         var resolved = ButtonPresets.FindApp(appKey).Key;
+        changed = !string.Equals(cachedKey, resolved, StringComparison.OrdinalIgnoreCase);
         cachedKey = resolved;
         _writePreference(preferenceKey, resolved);
         if (tabs != null)
@@ -1518,14 +1519,18 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
 
     private void SetSelectedTabletButtonApp(string appKey)
     {
-        var resolved = SelectButtonApp(appKey, ref _selectedTabletButtonAppKey, TabletButtonAppKey, _tabletButtonAppTabs);
+        var resolved = SelectButtonApp(appKey, ref _selectedTabletButtonAppKey, TabletButtonAppKey,
+            _tabletButtonAppTabs, out bool changed);
+        if (!changed && _tabletButtonPresets != null) return;
         _tabletButtonPresets = BuildTabletButtonPresets(resolved);
         OnPropertyChanged(nameof(TabletButtonPresets));
     }
 
     private void SetSelectedPenButtonApp(string appKey)
     {
-        var resolved = SelectButtonApp(appKey, ref _selectedPenButtonAppKey, PenButtonAppKey, _penButtonAppTabs);
+        var resolved = SelectButtonApp(appKey, ref _selectedPenButtonAppKey, PenButtonAppKey,
+            _penButtonAppTabs, out bool changed);
+        if (!changed && _penButtonPresets != null) return;
         _penButtonPresets = BuildPenButtonPresets(resolved, _profile.BindingSettings.PenButtons.ToList());
         OnPropertyChanged(nameof(PenButtonPresets));
     }

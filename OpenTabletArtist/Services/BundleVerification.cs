@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using OpenTabletArtist.Domain;
 
@@ -35,11 +37,23 @@ public static class BundleVerification
         checks.Add(new Check("Bundled daemon", daemon, File.Exists(daemon),
             File.Exists(daemon) ? null : "the app would fall back to an installed OTD, or none at all"));
 
-        // The pen-dynamics plugin: the app's own, and the reason pressure curves work at all.
-        var dynamics = Path.Combine(baseDir, "BundledPlugins", "OpenTabletArtistDynamics",
-            "OpenTabletArtist.Dynamics.dll");
-        checks.Add(new Check("Pen Dynamics plugin", dynamics, File.Exists(dynamics),
-            File.Exists(dynamics) ? null : "pressure curves and smoothing would be unavailable"));
+        // The pen-dynamics plugin: raw DLL (Windows/Linux) or zipped resource bundle inside macOS .app.
+        var dynamics = Path.Combine(baseDir, "BundledPlugins", PressurePluginPaths.PluginFolderName,
+            PressurePluginPaths.DllName);
+        if (File.Exists(dynamics))
+        {
+            checks.Add(new Check("Pen Dynamics plugin", dynamics, true));
+        }
+        else if (PressurePluginPaths.ArchiveCandidates(baseDir).FirstOrDefault(File.Exists) is { } archivePath)
+        {
+            var (ok, detail) = VerifyDynamicsArchive(archivePath);
+            checks.Add(new Check("Pen Dynamics plugin", archivePath, ok, detail));
+        }
+        else
+        {
+            checks.Add(new Check("Pen Dynamics plugin", dynamics, false,
+                "pressure curves and smoothing would be unavailable"));
+        }
 
         if (checkWindows)
         {
@@ -96,6 +110,21 @@ public static class BundleVerification
         }
 
         return checks;
+    }
+
+    private static (bool Ok, string? Detail) VerifyDynamicsArchive(string archivePath)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(archivePath);
+            return zip.GetEntry(PressurePluginPaths.DllName) != null
+                ? (true, null)
+                : (false, $"compressed bundle does not contain {PressurePluginPaths.DllName}");
+        }
+        catch
+        {
+            return (false, "compressed Pen Dynamics bundle archive is unreadable");
+        }
     }
 
     /// <summary>Human-readable report. Names every problem, since a bundle is usually wrong in more than

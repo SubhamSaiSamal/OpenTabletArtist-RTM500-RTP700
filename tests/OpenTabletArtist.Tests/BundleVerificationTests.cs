@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using OpenTabletArtist.Domain;
 using OpenTabletArtist.Services;
@@ -159,6 +160,27 @@ public class BundleVerificationTests : IDisposable
         Assert.Contains("Bundled daemon", report, StringComparison.Ordinal);
         Assert.Contains("Pen Dynamics plugin", report, StringComparison.Ordinal);
         Assert.Contains("missing or inconsistent", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMacBundleWithResourcesZip_PassesWithoutLooseDll()
+    {
+        var macOsDir = Path.Combine(_dir, "Contents", "MacOS");
+        var resourcesDir = Path.Combine(_dir, "Contents", "Resources", "BundledPlugins", PressurePluginPaths.PluginFolderName);
+        Directory.CreateDirectory(Path.Combine(macOsDir, "Daemon"));
+        Directory.CreateDirectory(resourcesDir);
+        File.WriteAllText(Path.Combine(macOsDir, "Daemon", DaemonExePaths.DaemonExeName), "daemon");
+
+        using (var zip = ZipFile.Open(Path.Combine(resourcesDir, PressurePluginPaths.ArchiveName), ZipArchiveMode.Create))
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(PressurePluginPaths.DllName).Open());
+            writer.Write("dll");
+        }
+
+        var checks = BundleVerification.Run(macOsDir, requireWindowsComponents: false);
+
+        Assert.Equal(2, checks.Count);
+        Assert.All(checks, c => Assert.True(c.Ok, $"{c.Name} failed: {c.Detail}"));
     }
 
     [Fact]

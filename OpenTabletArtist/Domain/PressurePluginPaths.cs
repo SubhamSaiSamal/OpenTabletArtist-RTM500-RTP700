@@ -13,6 +13,9 @@ public static class PressurePluginPaths
 {
     public const string DllName = "OpenTabletArtist.Dynamics.dll";
 
+    /// <summary>Archive filename used in macOS <c>.app</c> bundles so <c>codesign</c> does not treat an unsigned PE <c>.dll</c> as a Mach-O subcomponent.</summary>
+    public const string ArchiveName = DllName + ".zip";
+
     /// <summary>Subfolder name used both for the bundle next to the app and inside the OTD plugin dir.</summary>
     public const string PluginFolderName = "OpenTabletArtistDynamics";
 
@@ -26,5 +29,14 @@ public static class PressurePluginPaths
             yield return Path.GetFullPath(Path.Combine(
                 baseDir, "..", "..", "..", "..",
                 "plugins", "OpenTabletArtist.Dynamics", "bin", config, "net10.0", DllName));
+    }
+
+    /// <summary>
+    /// Compressed plugin bundle candidates (beside the app or in macOS <c>Contents/Resources</c>).
+    /// </summary>
+    public static IEnumerable<string> ArchiveCandidates(string baseDir)
+    {
+        yield return Path.GetFullPath(Path.Combine(baseDir, "BundledPlugins", PluginFolderName, ArchiveName));
+        yield return Path.GetFullPath(Path.Combine(baseDir, "..", "Resources", "BundledPlugins", PluginFolderName, ArchiveName));
     }
 }

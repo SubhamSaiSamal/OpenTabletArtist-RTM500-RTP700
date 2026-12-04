@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using OpenTabletArtist.Domain;
 using OpenTabletArtist.Services;
@@ -61,6 +62,33 @@ public class PressurePluginInstallerTests
             Assert.Equal(PluginInstallOutcome.Updated, PressurePluginInstaller.CopyIfNeeded(src, pluginDir));
             var dest = Path.Combine(pluginDir, "OpenTabletArtistDynamics", "OpenTabletArtist.Dynamics.dll");
             Assert.Equal("v2-longer-content", File.ReadAllText(dest));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void CopyFromArchiveIfNeeded_InstallsAndDeduplicates()
+    {
+        var dir = TempDir();
+        try
+        {
+            var zipPath = Path.Combine(dir, PressurePluginPaths.ArchiveName);
+            using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                var entry = zip.CreateEntry(PressurePluginPaths.DllName);
+                entry.LastWriteTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                using var writer = new StreamWriter(entry.Open());
+                writer.Write("dll-bytes");
+            }
+            var pluginDir = Path.Combine(dir, "plugins");
+
+            Assert.Equal(PluginInstallOutcome.Installed,
+                PressurePluginInstaller.CopyFromArchiveIfNeeded(zipPath, pluginDir));
+            var dest = Path.Combine(pluginDir, "OpenTabletArtistDynamics", "OpenTabletArtist.Dynamics.dll");
+            Assert.Equal("dll-bytes", File.ReadAllText(dest));
+
+            Assert.Equal(PluginInstallOutcome.None,
+                PressurePluginInstaller.CopyFromArchiveIfNeeded(zipPath, pluginDir));
         }
         finally { Directory.Delete(dir, true); }
     }

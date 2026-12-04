@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using OpenTabletArtist.Domain;
 
@@ -29,12 +30,57 @@ public enum PluginInstallOutcome
 /// </summary>
 public class PressurePluginInstaller
 {
-    /// <summary>Resolve the bundled DLL and copy it into <paramref name="pluginDirectory"/> if
+    /// <summary>Resolve the bundled DLL (or zipped macOS bundle archive) and copy it into <paramref name="pluginDirectory"/> if
     /// missing/out of date, reporting whether it was a fresh install or an update.</summary>
     public PluginInstallOutcome EnsureInstalled(string pluginDirectory)
     {
         var source = PressurePluginPaths.SourceCandidates(AppContext.BaseDirectory).FirstOrDefault(File.Exists);
-        return source == null ? PluginInstallOutcome.None : CopyIfNeeded(source, pluginDirectory);
+        if (source != null) return CopyIfNeeded(source, pluginDirectory);
+
+        var archive = PressurePluginPaths.ArchiveCandidates(AppContext.BaseDirectory).FirstOrDefault(File.Exists);
+        return archive != null ? CopyFromArchiveIfNeeded(archive, pluginDirectory) : PluginInstallOutcome.None;
+    }
+
+    /// <summary>Extract <see cref="PressurePluginPaths.DllName"/> from a zipped bundle archive when missing or stale.</summary>
+    public static PluginInstallOutcome CopyFromArchiveIfNeeded(string archivePath, string pluginDirectory)
+    {
+        if (string.IsNullOrEmpty(pluginDirectory) || !File.Exists(archivePath)) return PluginInstallOutcome.None;
+        try
+        {
+            using var archive = ZipFile.OpenRead(archivePath);
+            var entry = archive.GetEntry(PressurePluginPaths.DllName);
+            if (entry == null) return PluginInstallOutcome.None;
+
+            var destDir = Path.Combine(pluginDirectory, PressurePluginPaths.PluginFolderName);
+            var dest = Path.Combine(destDir, PressurePluginPaths.DllName);
+            var existed = File.Exists(dest);
+            var entryUtc = entry.LastWriteTime.UtcDateTime;
+            if (existed)
+            {
+                var d = new FileInfo(dest);
+                if (entry.Length == d.Length && entryUtc <= d.LastWriteTimeUtc)
+                    return PluginInstallOutcome.None;
+            }
+
+            Directory.CreateDirectory(destDir);
+            var tmp = dest + ".tmp";
+            try
+            {
+                using (var src = entry.Open())
+                using (var dst = File.Create(tmp))
+                    src.CopyTo(dst);
+                if (entryUtc != DateTime.MinValue)
+                    File.SetLastWriteTimeUtc(tmp, entryUtc);
+                File.Move(tmp, dest, overwrite: true);
+            }
+            catch
+            {
+                try { File.Delete(tmp); } catch { /* ignore cleanup failure */ }
+                throw;
+            }
+            return existed ? PluginInstallOutcome.Updated : PluginInstallOutcome.Installed;
+        }
+        catch { return PluginInstallOutcome.None; }
     }
 
     /// <summary>Pure copy step (testable): copy <paramref name="sourceDll"/> into the plugin

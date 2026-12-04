@@ -104,7 +104,7 @@ jobs:
             raw="$stage/raw"
             app_bundle="$stage/OpenTabletArtist.app"
             rm -rf "$stage" dist/OpenTabletArtist.app
-            mkdir -p "$raw/Daemon" "$raw/BundledPlugins/OpenTabletArtistDynamics"
+            mkdir -p "$raw/Daemon"
 
             dotnet publish OpenTabletArtist/OpenTabletArtist.csproj \
               -c Release -r "$rid" --self-contained true \
@@ -124,8 +124,6 @@ jobs:
               -p:VersionSuffix="-$rev" -p:SourceRevisionId="$rev" \
               -o "$raw/Daemon"
 
-            cp 'plugins/OpenTabletArtist.Dynamics/bin/Release/net10.0/OpenTabletArtist.Dynamics.dll' \
-              "$raw/BundledPlugins/OpenTabletArtistDynamics/"
             find "$raw" \( -name '*.pdb' -o -name '*.dbg' \) -delete
             find "$raw" -depth \( -name '*.dsym' -o -name '*.dSYM' \) -exec rm -rf {} +
             rm -rf dist/OpenTabletArtist.app
@@ -144,8 +142,16 @@ jobs:
 
             bash scripts/bundle-macos-app.sh "$raw" "$app_bundle" "$ver"
 
-            # Ad-hoc sign all Mach-O binaries inside Contents/MacOS first, then the outer .app bundle
+            # Package OpenTabletArtist.Dynamics.dll inside Contents/Resources as a .zip so
+            # Apple codesign seals it as a resource rather than rejecting an unsigned PE .dll in Contents/MacOS.
+            mkdir -p "$app_bundle/Contents/Resources/BundledPlugins/OpenTabletArtistDynamics"
+            zip -q -j \
+              "$app_bundle/Contents/Resources/BundledPlugins/OpenTabletArtistDynamics/OpenTabletArtist.Dynamics.dll.zip" \
+              'plugins/OpenTabletArtist.Dynamics/bin/Release/net10.0/OpenTabletArtist.Dynamics.dll'
+
+            # Ad-hoc sign nested Mach-O binaries first, then sign the outer .app bundle
             while IFS= read -r bin; do
+              [ "$bin" = "$app_bundle/Contents/MacOS/OpenTabletArtist" ] && continue
               bin_type=$(file -b "$bin")
               if grep -q 'Mach-O' <<<"$bin_type"; then
                 codesign --force --sign - "$bin"

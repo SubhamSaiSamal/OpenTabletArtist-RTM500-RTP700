@@ -1,0 +1,203 @@
+name: release-macos
+
+# Publishes self-contained macOS .app tarballs for Apple Silicon (osx-arm64) and Intel (osx-x64),
+# and attaches them to the GitHub Release without blocking or failing Windows/Linux releases.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach macOS builds to (e.g. v0.86.0)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-macos:
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - name: Checkout (with OpenTabletDriver submodule)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up .NET (app, plugin and OTD daemon all target net10.0)
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve tag / version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ github.event.inputs.tag }}"
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          if [ -z "$tag" ]; then
+            echo "No tag resolved" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "tarball_arm64=OpenTabletArtist-$tag-osx-arm64.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "tarball_x64=OpenTabletArtist-$tag-osx-x64.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "Releasing macOS osx-arm64 and osx-x64 builds for $tag"
+
+      - name: Check out the requested tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ steps.ver.outputs.tag }}"
+          if [ -n "$(git tag --list "$tag")" ]; then
+            echo "Tag $tag exists - building from it."
+            git checkout --force --recurse-submodules "refs/tags/$tag"
+          else
+            echo "Tag $tag does not exist yet - building from HEAD."
+          fi
+          echo "Source commit: $(git rev-parse HEAD)"
+
+      - name: Run unit and library tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet test tests/OpenTabletArtist.Tests/OpenTabletArtist.Tests.csproj -c Debug
+          dotnet test tests/OtdInterop.Tests/OtdInterop.Tests.csproj -c Debug
+          dotnet test tests/OtdHealth.Tests/OtdHealth.Tests.csproj -c Debug
+          dotnet test tests/OtdHealth.Collector.Tests/OtdHealth.Collector.Tests.csproj -c Debug
+
+      - name: Build shared pen-dynamics plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build plugins/OpenTabletArtist.Dynamics/OpenTabletArtist.Dynamics.csproj -c Release
+
+      - name: Publish, bundle, sign, verify, and archive macOS .app builds (arm64 & x64)
+        shell: bash
+        env:
+          HOME: ${{ runner.temp }}/smoke-home
+          XDG_CONFIG_HOME: ${{ runner.temp }}/smoke-config
+          XDG_DATA_HOME: ${{ runner.temp }}/smoke-data
+          OTA_APPDATA: ${{ runner.temp }}/smoke-appdata
+        run: |
+          set -euo pipefail
+          tag="${{ steps.ver.outputs.tag }}"
+          ver="${{ steps.ver.outputs.version }}"
+          rev=$(git -C external/OpenTabletDriver rev-parse --short=8 HEAD)
+          mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$OTA_APPDATA" release-macos-payload
+
+          for rid in osx-arm64 osx-x64; do
+            echo "=== Building $rid ==="
+            stage="publish/$rid"
+            raw="$stage/raw"
+            app_bundle="$stage/OpenTabletArtist.app"
+            rm -rf "$stage" dist/OpenTabletArtist.app
+            mkdir -p "$raw/Daemon" "$raw/BundledPlugins/OpenTabletArtistDynamics"
+
+            dotnet publish OpenTabletArtist/OpenTabletArtist.csproj \
+              -c Release -r "$rid" --self-contained true \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+              -p:EnableCompressionInSingleFile=true \
+              -p:Version="$ver" \
+              -o "$raw"
+
+            dotnet publish external/OpenTabletDriver/OpenTabletDriver.Daemon/OpenTabletDriver.Daemon.csproj \
+              -c Release -r "$rid" --self-contained true \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+              -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded \
+              -p:PublishReferencesDocumentationFiles=false \
+              -p:SuppressNETCoreSdkPreviewMessage=true \
+              -p:MacBuildBundle=false \
+              -p:VersionSuffix="-$rev" -p:SourceRevisionId="$rev" \
+              -o "$raw/Daemon"
+
+            cp 'plugins/OpenTabletArtist.Dynamics/bin/Release/net10.0/OpenTabletArtist.Dynamics.dll' \
+              "$raw/BundledPlugins/OpenTabletArtistDynamics/"
+            find "$raw" \( -name '*.pdb' -o -name '*.dbg' -o -name '*.dsym' -o -name '*.dSYM' \) -delete
+            rm -rf dist/OpenTabletArtist.app
+            chmod +x "$raw/OpenTabletArtist" "$raw/Daemon/OpenTabletDriver.Daemon"
+
+            loose_root=$(find "$raw" -maxdepth 1 -type f ! -name 'OpenTabletArtist' ! -name '*.dylib' -exec basename {} \;)
+            if [ -n "$loose_root" ]; then
+              echo "::warning::Unexpected files in $rid raw root: $loose_root"
+              exit 1
+            fi
+            loose_daemon=$(find "$raw/Daemon" -maxdepth 1 -type f ! -name 'OpenTabletDriver.Daemon' ! -name '*.dylib' -exec basename {} \;)
+            if [ -n "$loose_daemon" ]; then
+              echo "::warning::Unexpected files in $rid Daemon/: $loose_daemon"
+              exit 1
+            fi
+
+            bash scripts/bundle-macos-app.sh "$raw" "$app_bundle" "$ver"
+
+            # Ad-hoc sign inner binaries first, then the outer .app bundle
+            while IFS= read -r bin; do
+              codesign --force --sign - "$bin"
+            done < <(find "$app_bundle/Contents/MacOS" -type f \( -name '*.dylib' -o -perm -111 \))
+            codesign --force --deep --sign - "$app_bundle"
+            codesign --verify --deep --strict --verbose=2 "$app_bundle"
+
+            app_file=$(file "$app_bundle/Contents/MacOS/OpenTabletArtist")
+            daemon_file=$(file "$app_bundle/Contents/MacOS/Daemon/OpenTabletDriver.Daemon")
+            echo "$app_file"
+            echo "$daemon_file"
+
+            if [ "$rid" = "osx-arm64" ]; then
+              grep -q 'arm64' <<<"$app_file"
+              grep -q 'arm64' <<<"$daemon_file"
+              report="$RUNNER_TEMP/bundle-verification-$rid.txt"
+              "$app_bundle/Contents/MacOS/OpenTabletArtist" --verify-bundle "$report"
+              cat "$report"
+              "$app_bundle/Contents/MacOS/Daemon/OpenTabletDriver.Daemon" --version
+            else
+              grep -q 'x86_64' <<<"$app_file"
+              grep -q 'x86_64' <<<"$daemon_file"
+              if arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
+                report="$RUNNER_TEMP/bundle-verification-$rid.txt"
+                arch -x86_64 "$app_bundle/Contents/MacOS/OpenTabletArtist" --verify-bundle "$report"
+                cat "$report"
+                arch -x86_64 "$app_bundle/Contents/MacOS/Daemon/OpenTabletDriver.Daemon" --version
+              else
+                echo "Rosetta 2 not installed on runner; skipped executing x86_64 binary."
+              fi
+            fi
+
+            COPYFILE_DISABLE=1 tar -C "$stage" -czf "release-macos-payload/OpenTabletArtist-$tag-$rid.tar.gz" OpenTabletArtist.app
+          done
+
+      - name: Upload macOS builds to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="${{ steps.ver.outputs.tag }}"
+          arm64="release-macos-payload/${{ steps.ver.outputs.tarball_arm64 }}"
+          x64="release-macos-payload/${{ steps.ver.outputs.tarball_x64 }}"
+
+          # Wait up to 15 minutes for release.yml's publish job to create the release with notes.
+          attempts=0
+          until gh release view "$tag" >/dev/null 2>&1; do
+            attempts=$((attempts + 1))
+            if [ "$attempts" -ge 60 ]; then
+              echo "Release $tag was not created by release.yml within 15m; creating it now."
+              gh release create "$tag" --title "OpenTabletArtist $tag" --generate-notes --target "${{ github.sha }}"
+              break
+            fi
+            sleep 15
+          done
+
+          gh release upload "$tag" "$arm64" "$x64" --clobber

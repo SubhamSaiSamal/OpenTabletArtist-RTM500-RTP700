@@ -13,7 +13,8 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 - **Windows (`win-x64` `.zip`):** single-file app + bundled OpenTabletDriver Daemon & WPF UX, offline `VoiDPlugins.WindowsInk`, SHA-256 verified `VMulti` installer, and `OpenTabletArtist.Dynamics`. Requires the `.NET 10` runtime.
 - **Debian / Ubuntu / Mint / Pop!_OS (`.deb`):** `linux-x64.deb` (`amd64`) & `linux-arm64.deb` (`arm64`) installing `/usr/bin/opentabletartist`, `/opt/opentabletartist/`, desktop entry/icon, udev rules, `uinput` autoload, and `hid_uclogic` blacklist. **No `.NET 10` runtime required.**
 - **Fedora / RHEL / Nobara / openSUSE (`.rpm`):** `linux-x64.rpm` (`x86_64`) & `linux-arm64.rpm` (`aarch64`) with bundled app, daemon, plugin, desktop entry/icon, and udev rules. **No `.NET 10` runtime required.**
-- **Arch / Gentoo / Alpine / Void / NixOS / Portable (`.tar.gz`):** self-contained single-file tarballs for glibc (`linux-x64`, `linux-arm64`) and musl (`linux-musl-x64`, `linux-musl-arm64`) with patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, `udev/install-udev.sh`, `README-LINUX.md`, and `README-GENTOO.md`. **No `.NET 10` runtime required.**
+- **Linux Portable / Arch / Gentoo / Alpine / Void / NixOS (`.tar.gz`):** self-contained single-file tarballs for glibc (`linux-x64`, `linux-arm64`) and musl (`linux-musl-x64`, `linux-musl-arm64`) with patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, `udev/install-udev.sh`, `README-LINUX.md`, and `README-GENTOO.md`. **No `.NET 10` runtime required.**
+- **macOS (`osx-arm64` Apple Silicon & `osx-x64` Intel `.tar.gz`):** self-contained `OpenTabletArtist.app` bundle with bundled `OpenTabletDriver.Daemon` and `OpenTabletArtist.Dynamics` (ad-hoc signed; **no `.NET 10` runtime required** — see [macOS Setup Guide](docs/user/MACOS.md) for Gatekeeper first-launch & Input Monitoring/Accessibility grants).
 
 ## Features
 
@@ -69,7 +70,7 @@ sudo ./udev/install-udev.sh --blacklist-uclogic
 
 ## Documentation & Recording
 
-- **[Linux Setup Guide](docs/user/LINUX.md)**, **[Gentoo Setup Guide](docs/user/GENTOO.md)**, and **[User Manual](docs/user/USERMANUAL.md)**
+- **[Linux Setup Guide](docs/user/LINUX.md)**, **[Gentoo Setup Guide](docs/user/GENTOO.md)**, **[macOS Setup Guide](docs/user/MACOS.md)**, and **[User Manual](docs/user/USERMANUAL.md)**
 - **[Original Docs](https://docs.sevenpens.com/opentabletartist)**
 
 ### Record strokes for StrokeCorpus

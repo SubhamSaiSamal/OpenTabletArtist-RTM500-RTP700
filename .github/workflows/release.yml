@@ -709,16 +709,20 @@ jobs:
                 echo "$daemon_file" | grep -q 'aarch64'
                 ;;
               linux-musl-x64)
-                echo "$app_file" | grep -q 'x86-64'
-                echo "$daemon_file" | grep -q 'x86-64'
-                readelf -l "$root/OpenTabletArtist" | grep -q 'ld-musl'
-                readelf -l "$root/Daemon/OpenTabletDriver.Daemon" | grep -q 'ld-musl'
+                grep -q 'x86-64' <<<"$app_file"
+                grep -q 'x86-64' <<<"$daemon_file"
+                app_phdrs=$(readelf -l "$root/OpenTabletArtist")
+                daemon_phdrs=$(readelf -l "$root/Daemon/OpenTabletDriver.Daemon")
+                grep -q 'ld-musl' <<<"$app_phdrs"
+                grep -q 'ld-musl' <<<"$daemon_phdrs"
                 ;;
               linux-musl-arm64)
-                echo "$app_file" | grep -q 'aarch64'
-                echo "$daemon_file" | grep -q 'aarch64'
-                readelf -l "$root/OpenTabletArtist" | grep -q 'ld-musl'
-                readelf -l "$root/Daemon/OpenTabletDriver.Daemon" | grep -q 'ld-musl'
+                grep -q 'aarch64' <<<"$app_file"
+                grep -q 'aarch64' <<<"$daemon_file"
+                app_phdrs=$(readelf -l "$root/OpenTabletArtist")
+                daemon_phdrs=$(readelf -l "$root/Daemon/OpenTabletDriver.Daemon")
+                grep -q 'ld-musl' <<<"$app_phdrs"
+                grep -q 'ld-musl' <<<"$daemon_phdrs"
                 ;;
             esac
 
@@ -834,17 +838,18 @@ jobs:
             deb_out="release-linux-payload/OpenTabletArtist-$tag-$rid.deb"
             dpkg-deb --root-owner-group --build "$deb_root" "$deb_out"
             dpkg-deb -I "$deb_out"
-            dpkg-deb -c "$deb_out" | grep -q '/opt/opentabletartist/OpenTabletArtist'
-            dpkg-deb -c "$deb_out" | grep -q '/usr/lib/udev/rules.d/99-opentabletdriver.rules'
+            deb_contents=$(dpkg-deb -c "$deb_out")
+            grep -q '/opt/opentabletartist/OpenTabletArtist' <<<"$deb_contents"
+            grep -q '/usr/lib/udev/rules.d/99-opentabletdriver.rules' <<<"$deb_contents"
 
             if [ "$rid" = "linux-x64" ]; then
-              sudo dpkg -i "$deb_out"
+              sudo apt-get install -y "./$deb_out"
               /usr/bin/opentabletartist --verify-bundle "$RUNNER_TEMP/deb-bundle-verify.txt"
               cat "$RUNNER_TEMP/deb-bundle-verify.txt"
               /opt/opentabletartist/Daemon/OpenTabletDriver.Daemon --version
               grep -q '256c.*006d' /usr/lib/udev/rules.d/99-opentabletdriver.rules
               grep -q 'GROUP="input"' /usr/lib/udev/rules.d/99-opentabletdriver.rules
-              sudo dpkg -r opentabletartist
+              sudo apt-get remove -y opentabletartist
             fi
           done
 
@@ -920,7 +925,8 @@ jobs:
               --target "$rpm_arch-linux" \
               -bb "$spec_file"
 
-            built_rpm=$(find "$rpm_top/RPMS" -name '*.rpm' -type f | head -n 1)
+            built_rpm=$(find "$rpm_top/RPMS" -name '*.rpm' -type f)
+            built_rpm="${built_rpm%%$'\n'*}"
             if [ -z "$built_rpm" ]; then
               echo "::error::Failed to find built RPM for $rid"
               exit 1
@@ -928,8 +934,9 @@ jobs:
             rpm_out="release-linux-payload/OpenTabletArtist-$tag-$rid.rpm"
             mv "$built_rpm" "$rpm_out"
             rpm -qip "$rpm_out"
-            rpm -qlp "$rpm_out" | grep -q '/opt/opentabletartist/OpenTabletArtist'
-            rpm -qlp "$rpm_out" | grep -q '/usr/lib/udev/rules.d/99-opentabletdriver.rules'
+            rpm_contents=$(rpm -qlp "$rpm_out")
+            grep -q '/opt/opentabletartist/OpenTabletArtist' <<<"$rpm_contents"
+            grep -q '/usr/lib/udev/rules.d/99-opentabletdriver.rules' <<<"$rpm_contents"
 
             # Verify .NET single-file bundle payload inside RPM is byte-for-byte intact (not stripped)
             rpm_check="$RUNNER_TEMP/rpm-check-$rid"

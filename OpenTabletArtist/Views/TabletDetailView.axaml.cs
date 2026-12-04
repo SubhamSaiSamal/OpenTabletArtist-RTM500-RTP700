@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using OpenTabletArtist.Controls;
+using OpenTabletArtist.Helpers;
 using OpenTabletArtist.ViewModels;
 
 namespace OpenTabletArtist.Views;
@@ -22,10 +23,12 @@ namespace OpenTabletArtist.Views;
 public partial class TabletDetailView : UserControl, ITabbedContent
 {
     private Screens? _screens;
+    private readonly WindowActiveObserver _hostObserver;
 
     public TabletDetailView()
     {
         InitializeComponent();
+        _hostObserver = new WindowActiveObserver(_ => UpdateLiveInput());
     }
 
     private TabletDetailViewModel? Vm => DataContext as TabletDetailViewModel;
@@ -53,6 +56,7 @@ public partial class TabletDetailView : UserControl, ITabbedContent
         Vm?.RefreshDisplaysCommand.Execute(null);
         // Live device-report stream feeds the aux-button highlight (Buttons tab) and the wheel gauge
         // (Wheels tab), so watch those tabs.
+        _hostObserver.Attach(this);
         ButtonsTab.IsCheckedChanged += OnLiveTabChanged;
         WheelsTab.IsCheckedChanged += OnLiveTabChanged;
         UpdateLiveInput(); // start now if we opened on a live tab
@@ -64,6 +68,7 @@ public partial class TabletDetailView : UserControl, ITabbedContent
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _hostObserver.Detach();
         if (Vm != null) Vm.TabRequested -= OnTabRequested;
         if (_screens != null) { _screens.Changed -= OnScreensChanged; _screens = null; }
         ButtonsTab.IsCheckedChanged -= OnLiveTabChanged;
@@ -184,7 +189,7 @@ public partial class TabletDetailView : UserControl, ITabbedContent
     private void UpdateLiveInput()
     {
         if (Vm is not { } vm) return;
-        if (ButtonsTab.IsChecked == true || WheelsTab.IsChecked == true)
+        if (_hostObserver.IsActive && (ButtonsTab.IsChecked == true || WheelsTab.IsChecked == true))
             vm.StartLiveInput();
         else vm.StopLiveInput();
     }

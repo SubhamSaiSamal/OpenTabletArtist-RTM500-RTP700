@@ -25,7 +25,8 @@ namespace OpenTabletArtist;
 public sealed class AppTray : IDisposable
 {
     private readonly IClassicDesktopStyleApplicationLifetime _desktop;
-    private readonly MainWindow _window;
+    private readonly Func<MainWindow> _getWindow;
+    private readonly Func<MainWindow?> _peekWindow;
     private readonly IConnectionState _conn;
     private readonly IDeviceData _deviceData;
     private readonly ISettingsCoordinator _settingsCoord;
@@ -61,9 +62,19 @@ public sealed class AppTray : IDisposable
         Func<Task<bool>>? onQuitAsync = null, Func<TimeSpan, Task<bool>>? onCloseAsync = null,
         Func<Task<Func<Task>?>>? onPrepareStopAsync = null,
         ViewModels.PresetsViewModel? presets = null, ProfileSwitchService? profileSwitch = null)
+        : this(desktop, () => window, () => window, conn, deviceData, settingsCoord,
+            onQuitAsync, onCloseAsync, onPrepareStopAsync, presets, profileSwitch) { }
+
+    public AppTray(IClassicDesktopStyleApplicationLifetime desktop, Func<MainWindow> getWindow,
+        Func<MainWindow?> peekWindow, IConnectionState conn, IDeviceData deviceData,
+        ISettingsCoordinator settingsCoord, Func<Task<bool>>? onQuitAsync = null,
+        Func<TimeSpan, Task<bool>>? onCloseAsync = null,
+        Func<Task<Func<Task>?>>? onPrepareStopAsync = null,
+        ViewModels.PresetsViewModel? presets = null, ProfileSwitchService? profileSwitch = null)
     {
         _desktop = desktop;
-        _window = window;
+        _getWindow = getWindow;
+        _peekWindow = peekWindow;
         _conn = conn;
         _deviceData = deviceData;
         _settingsCoord = settingsCoord;
@@ -335,12 +346,12 @@ public sealed class AppTray : IDisposable
         catch { /* best-effort; the next data load will resync the menu's checkmark */ }
     }
 
-    private void ShowWindow() => _window.BringToFront();
+    private void ShowWindow() => _getWindow().BringToFront();
 
     private async void Quit(bool stopDaemon = false)
     {
         if (_onQuitAsync is not null && !await _onQuitAsync()) return;
-        _window.AllowCloseForQuit();
+        _peekWindow()?.AllowCloseForQuit();
 
         // Decided here, while the daemon is still connected, and performed by the sequence after the
         // close. StopDaemonCommand resolves its own target when it runs, so deferring it wholesale would

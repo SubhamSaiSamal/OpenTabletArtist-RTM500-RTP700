@@ -60,8 +60,15 @@ public static class Dialogs
         return choice;
     }
 
+    private static Func<Window?>? _mainWindowFallback;
+
+    /// <summary>Registers a lazy-window fallback for tray-only launches where <c>MainWindow</c> has not
+    /// been constructed yet (#381).</summary>
+    internal static void SetMainWindowFallback(Func<Window?>? fallback) => _mainWindowFallback = fallback;
+
     public static Window? GetMainWindow() =>
-        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+        ?? _mainWindowFallback?.Invoke();
 
     public static async Task ShowMessageAsync(string title, string message, Window? parent = null)
     {

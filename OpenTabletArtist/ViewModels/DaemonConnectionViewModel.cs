@@ -17,12 +17,15 @@ public sealed partial class DaemonConnectionViewModel : ObservableObject, IDispo
     private readonly DaemonStatusViewModel _status;
     private readonly DispatcherTimer _uptimeTimer;
     private DateTime? _connectedAt;
+    private bool _visibleOnScreen;
+
+    internal bool IsTicking => _uptimeTimer.IsEnabled;
 
     public DaemonConnectionViewModel(DaemonStatusViewModel status)
     {
         _status = status;
 
-        // Tick once a second so "Up for …" stays live; only runs while connected (started/stopped below).
+        // Tick once a second so "Up for …" stays live, only while connected AND on screen.
         _uptimeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _uptimeTimer.Tick += (_, _) =>
         {
@@ -37,6 +40,27 @@ public sealed partial class DaemonConnectionViewModel : ObservableObject, IDispo
     /// <summary>The shared status VM — bound for the connection state and the Refresh command.</summary>
     public DaemonStatusViewModel Status => _status;
 
+    /// <summary>Start ticking the uptime text when the Daemon card becomes visible.</summary>
+    public void StartTicking()
+    {
+        _visibleOnScreen = true;
+        SyncTimer();
+        if (_status.IsConnected) RaiseTiming();
+    }
+
+    /// <summary>Pause the uptime ticker when the Daemon page leaves the screen or hides to tray.</summary>
+    public void StopTicking()
+    {
+        _visibleOnScreen = false;
+        SyncTimer();
+    }
+
+    private void SyncTimer()
+    {
+        if (_status.IsConnected && _visibleOnScreen) _uptimeTimer.Start();
+        else _uptimeTimer.Stop();
+    }
+
     private void OnStatusChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(DaemonStatusViewModel.IsConnected)) return;
@@ -46,14 +70,14 @@ public sealed partial class DaemonConnectionViewModel : ObservableObject, IDispo
     private void MarkConnected()
     {
         _connectedAt = DateTime.Now;
-        _uptimeTimer.Start();
+        SyncTimer();
         RaiseTiming();
     }
 
     private void MarkDisconnected()
     {
         _connectedAt = null;
-        _uptimeTimer.Stop();
+        SyncTimer();
         RaiseTiming();
     }
 

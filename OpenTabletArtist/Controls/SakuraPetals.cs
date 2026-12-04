@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using OpenTabletArtist.Helpers;
 using OpenTabletArtist.Services;
 
 namespace OpenTabletArtist.Controls;
@@ -57,14 +58,19 @@ public class SakuraPetals : Control
 
     private readonly List<Petal> _petals = new();
     private readonly Random _rng = new();
+    private readonly WindowActiveObserver _hostObserver;
     private DispatcherTimer? _timer;
+    private bool _needsSort;
     private double _time; // accumulates to drive the global wind
     private double _opacity = AnimationSettings.PetalsOpacity; // user-set overall petal opacity (#207)
+
+    internal bool IsAnimating => _timer != null;
 
     public SakuraPetals()
     {
         IsHitTestVisible = false;
         IsVisible = false;
+        _hostObserver = new WindowActiveObserver(_ => UpdateRunState());
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -72,6 +78,7 @@ public class SakuraPetals : Control
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnThemeChanged;
         AnimationSettings.Changed += OnSettingsChanged;
+        _hostObserver.Attach(this);
         _opacity = AnimationSettings.PetalsOpacity;
         UpdateRunState();
     }
@@ -81,6 +88,7 @@ public class SakuraPetals : Control
         base.OnDetachedFromVisualTree(e);
         ActualThemeVariantChanged -= OnThemeChanged;
         AnimationSettings.Changed -= OnSettingsChanged;
+        _hostObserver.Detach();
         Stop();
     }
 
@@ -95,22 +103,30 @@ public class SakuraPetals : Control
         if (_timer == null) InvalidateVisual();
     }
 
-    // Petals run in the Sakura + Dark Sakura skins and (reused) in the Custom skin, when enabled.
-    private bool ShouldRun =>
+    // Petals run in the Sakura + Dark Sakura skins and (reused) in the Custom skin, when enabled,
+    // and pause automatically while the host window is hidden to the tray or minimized.
+    private bool ThemeAllowsPetals =>
         (ThemeService.AnimeVariant.Equals(ActualThemeVariant)
          || ThemeService.DarkSakuraVariant.Equals(ActualThemeVariant)
          || ThemeService.CustomVariant.Equals(ActualThemeVariant))
         && AnimationSettings.PetalsEnabled;
 
+    private bool ShouldRun => ThemeAllowsPetals && _hostObserver.IsActive;
+
     private void UpdateRunState()
     {
-        if (ShouldRun) Start();
-        else Stop();
+        if (!ThemeAllowsPetals)
+        {
+            Stop();
+            return;
+        }
+        IsVisible = true;
+        if (ShouldRun) StartTimer();
+        else StopTimer();
     }
 
-    private void Start()
+    private void StartTimer()
     {
-        IsVisible = true;
         if (_timer != null) return;
         if (_petals.Count == 0) Seed();
         // ~30fps on the Background priority so it never competes with input/layout.
@@ -118,10 +134,15 @@ public class SakuraPetals : Control
         _timer.Start();
     }
 
-    private void Stop()
+    private void StopTimer()
     {
         _timer?.Stop();
         _timer = null;
+    }
+
+    private void Stop()
+    {
+        StopTimer();
         IsVisible = false;
     }
 
@@ -143,34 +164,37 @@ public class SakuraPetals : Control
     {
         var (w, h) = Field();
         for (int i = 0; i < PetalCount; i++)
-            _petals.Add(NewPetal(w, h, initial: true));
+        {
+            var p = new Petal();
+            ResetPetal(p, w, h, initial: true);
+            _petals.Add(p);
+        }
+        _needsSort = true;
     }
 
-    private Petal NewPetal(double w, double h, bool initial)
+    private void ResetPetal(Petal p, double w, double h, bool initial)
     {
         var depth = _rng.NextDouble();
-        return new Petal
-        {
-            Depth = depth,
-            // Near petals (high depth) are bigger and fall faster — the core parallax cue.
-            Size = 20 + depth * 34 + _rng.NextDouble() * 6,
-            // Spawn a little off both sides too, so wind can carry petals in from the edges.
-            X = -40 + _rng.NextDouble() * (w + 80),
-            Y = initial ? _rng.NextDouble() * h : -30 - _rng.NextDouble() * 90,
-            Angle = _rng.NextDouble() * Math.PI * 2,
-            AngularVel = (_rng.NextDouble() - 0.5) * 0.05,
-            FlipPhase = _rng.NextDouble() * Math.PI * 2,
-            FlipSpeed = 0.03 + _rng.NextDouble() * 0.05,
-            WobblePhase = _rng.NextDouble() * Math.PI * 2,
-            WobbleSpeed = 0.02 + _rng.NextDouble() * 0.03,
-            Fall = 0.4 + depth * 1.3 + _rng.NextDouble() * 0.3,
-            Drift = (_rng.NextDouble() - 0.5) * 0.5,
-            SwayPhase = _rng.NextDouble() * Math.PI * 2,
-            SwaySpeed = 0.015 + _rng.NextDouble() * 0.025,
-            SwayAmp = 0.3 + _rng.NextDouble() * 0.7,
-            Opacity = 0.35 + depth * 0.5,
-            ColorIndex = _rng.Next(PetalBrushes.Length),
-        };
+        p.Depth = depth;
+        // Near petals (high depth) are bigger and fall faster — the core parallax cue.
+        p.Size = 20 + depth * 34 + _rng.NextDouble() * 6;
+        // Spawn a little off both sides too, so wind can carry petals in from the edges.
+        p.X = -40 + _rng.NextDouble() * (w + 80);
+        p.Y = initial ? _rng.NextDouble() * h : -30 - _rng.NextDouble() * 90;
+        p.Angle = _rng.NextDouble() * Math.PI * 2;
+        p.AngularVel = (_rng.NextDouble() - 0.5) * 0.05;
+        p.FlipPhase = _rng.NextDouble() * Math.PI * 2;
+        p.FlipSpeed = 0.03 + _rng.NextDouble() * 0.05;
+        p.WobblePhase = _rng.NextDouble() * Math.PI * 2;
+        p.WobbleSpeed = 0.02 + _rng.NextDouble() * 0.03;
+        p.Fall = 0.4 + depth * 1.3 + _rng.NextDouble() * 0.3;
+        p.Drift = (_rng.NextDouble() - 0.5) * 0.5;
+        p.SwayPhase = _rng.NextDouble() * Math.PI * 2;
+        p.SwaySpeed = 0.015 + _rng.NextDouble() * 0.025;
+        p.SwayAmp = 0.3 + _rng.NextDouble() * 0.7;
+        p.Opacity = 0.35 + depth * 0.5;
+        p.ColorIndex = _rng.Next(PetalBrushes.Length);
+        _needsSort = true;
     }
 
     private void Tick()
@@ -191,7 +215,7 @@ public class SakuraPetals : Control
             p.Y += p.Fall;
 
             if (p.Y > h + p.Size)
-                Recycle(p, NewPetal(w, h, initial: false));
+                ResetPetal(p, w, h, initial: false);
             else if (p.X < -80) p.X = w + 60;   // wrap sideways so a steady gust can't empty an edge
             else if (p.X > w + 80) p.X = -60;
         }
@@ -199,21 +223,14 @@ public class SakuraPetals : Control
         InvalidateVisual();
     }
 
-    private static void Recycle(Petal p, Petal n)
-    {
-        p.X = n.X; p.Y = n.Y; p.Size = n.Size; p.Depth = n.Depth;
-        p.Angle = n.Angle; p.AngularVel = n.AngularVel;
-        p.FlipPhase = n.FlipPhase; p.FlipSpeed = n.FlipSpeed;
-        p.WobblePhase = n.WobblePhase; p.WobbleSpeed = n.WobbleSpeed;
-        p.Fall = n.Fall; p.Drift = n.Drift;
-        p.SwayPhase = n.SwayPhase; p.SwaySpeed = n.SwaySpeed; p.SwayAmp = n.SwayAmp;
-        p.Opacity = n.Opacity; p.ColorIndex = n.ColorIndex;
-    }
-
     public override void Render(DrawingContext context)
     {
         // Draw far → near so nearer (bigger, more opaque) petals overlay distant ones.
-        _petals.Sort((a, b) => a.Depth.CompareTo(b.Depth));
+        if (_needsSort)
+        {
+            _petals.Sort((a, b) => a.Depth.CompareTo(b.Depth));
+            _needsSort = false;
+        }
 
         foreach (var p in _petals)
         {

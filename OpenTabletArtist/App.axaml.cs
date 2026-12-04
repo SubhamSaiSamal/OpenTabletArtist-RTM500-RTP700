@@ -4,7 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using OpenTabletArtist.Helpers;
 using OpenTabletArtist.Services;
+using OpenTabletArtist.ViewModels;
 
 namespace OpenTabletArtist;
 
@@ -32,29 +34,110 @@ public partial class App : Application
             // explicitly (the tray's Quit calls Shutdown). (#72)
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            var window = new MainWindow();
-            AttachMainWindow(
-                window,
-                w => desktop.MainWindow = w,
-                () => desktop.MainWindow,
-                Program.LaunchInBackground);
+            var vm = new MainViewModel();
+            var detachToasts = WireProfileToasts(vm);
 
-            if (window.DataContext is ViewModels.MainViewModel vm)
-                _tray = new AppTray(desktop, window, vm.Connection, vm.DeviceData, vm.SettingsCoordinator,
-                    vm.ResolveUnsavedSettingsAsync, vm.CloseSessionAsync, vm.PrepareDaemonStopAsync,
-                    vm.Presets, vm.ProfileSwitch);
+            Func<MainWindow> getOrCreateWindow;
+            Func<MainWindow?> peekWindow;
+            Action? detachTrim = null;
 
-            // Remove the tray icon as part of a clean exit, so it doesn't ghost in the notification
-            // area after Quit (Windows only clears an orphaned icon on hover otherwise). (#58)
-            desktop.Exit += (_, _) => _tray?.Dispose();
+            // On Windows tray-only startup (--background), skip building MainWindow (visual tree,
+            // Skia surface, backdrop glow layers, SakuraPetals) until the user opens it from the
+            // tray, second-instance activation, or a modal dialog.
+            if (Program.LaunchInBackground && OperatingSystem.IsWindows())
+            {
+                (getOrCreateWindow, peekWindow) = CreateLazyWindow(() =>
+                {
+                    var window = new MainWindow(vm);
+                    desktop.MainWindow ??= window;
+                    return window;
+                });
+                Dialogs.SetMainWindowFallback(() => getOrCreateWindow());
+
+                void TrimOnceAfterInitialLoad()
+                {
+                    vm.DeviceData.DataLoaded -= TrimOnceAfterInitialLoad;
+                    if (peekWindow() is null)
+                        Dispatcher.UIThread.Post(MemoryOptimizer.TrimBackgroundMemory, DispatcherPriority.ContextIdle);
+                }
+                vm.DeviceData.DataLoaded += TrimOnceAfterInitialLoad;
+                detachTrim = () => vm.DeviceData.DataLoaded -= TrimOnceAfterInitialLoad;
+            }
+            else
+            {
+                var window = new MainWindow(vm);
+                AttachMainWindow(
+                    window,
+                    w => desktop.MainWindow = w,
+                    () => desktop.MainWindow,
+                    Program.LaunchInBackground);
+                getOrCreateWindow = () => window;
+                peekWindow = () => window;
+            }
+
+            _tray = new AppTray(desktop, getOrCreateWindow, peekWindow, vm.Connection, vm.DeviceData,
+                vm.SettingsCoordinator, vm.ResolveUnsavedSettingsAsync, vm.CloseSessionAsync,
+                vm.PrepareDaemonStopAsync, vm.Presets, vm.ProfileSwitch);
+
+            // Remove the tray icon and dispose session/hotkeys even when quitting straight from
+            // background tray mode without ever creating MainWindow (#58).
+            desktop.Exit += (_, _) =>
+            {
+                detachTrim?.Invoke();
+                detachToasts();
+                Dialogs.SetMainWindowFallback(null);
+                ProfileToast.Dismiss();
+                _tray?.Dispose();
+                vm.Dispose();
+            };
 
             // When a second instance is launched, it signals this (primary) one to surface instead of
             // opening a duplicate window (#191). The signal arrives off the UI thread — marshal first.
             Program.Instance.ListenForActivation(() =>
-                Dispatcher.UIThread.Post(window.BringToFront));
+                Dispatcher.UIThread.Post(() => getOrCreateWindow().BringToFront()));
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    internal static (Func<TWindow> GetOrCreate, Func<TWindow?> Peek) CreateLazyWindow<TWindow>(Func<TWindow> factory)
+        where TWindow : class
+    {
+        TWindow? created = null;
+        return (
+            () => created ??= factory(),
+            () => created);
+    }
+
+    private static Action WireProfileToasts(MainViewModel vm)
+    {
+        var switchSub = vm.ProfileSwitch;
+        var cycleSub = vm.MonitorCycle;
+
+        void OnSwitched(string? snapshot) => Dispatcher.UIThread.Post(() =>
+            ProfileToast.Show(snapshot == null ? "Restored saved settings" : $"Switched to “{snapshot}”"));
+        void OnSwitchFailed(string snapshot) => Dispatcher.UIThread.Post(() =>
+            ProfileToast.Show($"Couldn't load preset “{snapshot}”"));
+        void OnRestoreFailed(SettingsRestoreStatus status) => Dispatcher.UIThread.Post(() => ProfileToast.Show(status switch
+        {
+            SettingsRestoreStatus.SourceUnavailable => "Couldn't restore — saved settings unreadable",
+            SettingsRestoreStatus.Disconnected => "Couldn't restore — not connected",
+            _ => "Couldn't restore your saved settings",
+        }));
+        void OnMonitorCycled(string message) => Dispatcher.UIThread.Post(() => ProfileToast.Show(message));
+
+        switchSub.Switched += OnSwitched;
+        switchSub.SwitchFailed += OnSwitchFailed;
+        switchSub.RestoreFailed += OnRestoreFailed;
+        cycleSub.Cycled += OnMonitorCycled;
+
+        return () =>
+        {
+            switchSub.Switched -= OnSwitched;
+            switchSub.SwitchFailed -= OnSwitchFailed;
+            switchSub.RestoreFailed -= OnRestoreFailed;
+            cycleSub.Cycled -= OnMonitorCycled;
+        };
     }
 
     /// <summary>

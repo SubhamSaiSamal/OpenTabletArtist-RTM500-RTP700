@@ -25,76 +25,38 @@ public partial class MainWindow : Window
     // One-time "still running in the tray" hint, persisted so it only shows on the first close (#72).
     // Skipped for --background sign-in launches (#381).
     private bool _trayHintShown = Program.LaunchInBackground || AppSettings.Get("TrayHintShown") == "true";
-    private ProfileSwitchService? _switchSub;  // tracked so we can unsubscribe on DataContext change / close
-    private MonitorCycleService? _cycleSub;    // ditto, for the monitor-cycle toast (#89)
 
-    public MainWindow()
+    public MainWindow() : this(new MainViewModel()) { }
+
+    public MainWindow(MainViewModel viewModel)
     {
+        DataContext = viewModel;
         InitializeComponent();
         // Title stays the bare app name so the taskbar / Alt-Tab entry reads "OpenTabletArtist" (it also
         // shows small in the extended-chrome caption top-left); the version lives on Home's About card.
         Title = "OpenTabletArtist";
-        // DataContext is set in XAML (<vm:MainViewModel/>), so it's already assigned here and the
-        // DataContextChanged from that assignment fired inside InitializeComponent, before we could
-        // handle it. Wire the switch subscription now for the current VM, and keep the handler for
-        // any later DataContext change. (#320)
-        OnDataContextChanged(this, EventArgs.Empty);
-        DataContextChanged += OnDataContextChanged;
         // Regaining focus re-pulls settings so an external edit (e.g. the mapping changed in the OTD UX
         // while we were in the background) is picked up promptly rather than on the next fallback poll.
         Activated += (_, _) => (DataContext as MainViewModel)?.OnWindowActivated();
+        PropertyChanged += OnWindowPropertyChanged;
         Closed += (_, _) =>
         {
-            if (_switchSub != null) { _switchSub.Switched -= OnProfileSwitched; _switchSub.SwitchFailed -= OnProfileSwitchFailed; _switchSub.RestoreFailed -= OnProfileRestoreFailed; }
-            if (_cycleSub != null) _cycleSub.Cycled -= OnMonitorCycled;
+            PropertyChanged -= OnWindowPropertyChanged;
             ProfileToast.Dismiss();
             (DataContext as MainViewModel)?.Dispose();
         };
     }
 
-    // Report manual preset and monitor hotkey actions even while the app is in the tray.
-    private void OnDataContextChanged(object? sender, EventArgs e)
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (_switchSub != null) { _switchSub.Switched -= OnProfileSwitched; _switchSub.SwitchFailed -= OnProfileSwitchFailed; _switchSub.RestoreFailed -= OnProfileRestoreFailed; }
-        if (_cycleSub != null) _cycleSub.Cycled -= OnMonitorCycled;
-
-        var vm = DataContext as MainViewModel;
-        _switchSub = vm?.ProfileSwitch;
-        _cycleSub = vm?.MonitorCycle;
-        if (_switchSub != null) { _switchSub.Switched += OnProfileSwitched; _switchSub.SwitchFailed += OnProfileSwitchFailed; _switchSub.RestoreFailed += OnProfileRestoreFailed; }
-        if (_cycleSub != null) _cycleSub.Cycled += OnMonitorCycled;
+        if (_allowClose) return;
+        if (e.Property != IsVisibleProperty && e.Property != WindowStateProperty) return;
+        bool active = IsVisible && WindowState != WindowState.Minimized;
+        if (DataContext is MainViewModel vm)
+            vm.SetWindowActive(active);
+        if (!active && !IsVisible)
+            Dispatcher.UIThread.Post(MemoryOptimizer.TrimBackgroundMemory, DispatcherPriority.ContextIdle);
     }
-
-    private void OnProfileSwitched(string? snapshot)
-    {
-        // The Switched continuation may resume off the UI thread; marshal before touching windows.
-        Dispatcher.UIThread.Post(() => ProfileToast.Show(
-            snapshot == null ? "Restored saved settings" : $"Switched to “{snapshot}”"));
-    }
-
-    // A hotkey whose preset has gone (deleted or moved outside the app, or while OTA was closed) used to
-    // do nothing at all, which is indistinguishable from the hotkey being broken. Same toast channel as a
-    // successful switch — the press happened over another app, so this is the only place it can be said.
-    // The mapping is deliberately left alone: TryLoad fails for an unreadable preset as well as an absent
-    // one, and DeletePreset already takes the same care not to drop a hotkey whose file is still there.
-    private void OnProfileSwitchFailed(string snapshot) =>
-        Dispatcher.UIThread.Post(() => ProfileToast.Show($"Couldn't load preset “{snapshot}”"));
-
-    // A restore that didn't happen. The override cue stays up (the override really is still active), so
-    // this says why — the dangerous case is the artist believing they're back on their default while the
-    // tablet is still running a preset (#734).
-    private void OnProfileRestoreFailed(SettingsRestoreStatus status) =>
-        Dispatcher.UIThread.Post(() => ProfileToast.Show(status switch
-        {
-            SettingsRestoreStatus.SourceUnavailable => "Couldn't restore — saved settings unreadable",
-            SettingsRestoreStatus.Disconnected => "Couldn't restore — not connected",
-            // The daemon changed under the restore, so the preset it would have ended belonged to the
-            // daemon that has gone — saying "preset still active" about the new one would be wrong (#803).
-            _ => "Couldn't restore your saved settings",
-        }));
-
-    private void OnMonitorCycled(string message) =>
-        Dispatcher.UIThread.Post(() => ProfileToast.Show(message));
 
     /// <summary>Permit a real close — used by the tray's Quit. Without it, closing hides to the tray.</summary>
     public void AllowCloseForQuit() => _allowClose = true;

@@ -1098,6 +1098,7 @@ public partial class AppSession : ObservableObject, IConnectionState, ISettingsC
             // per tablet inside this loop rewrote the whole preference file per tablet per reload, and a
             // failed write threw into the outer catch — so an unwritable timestamp could stop working
             // device and settings state from ever reaching the UI.
+            var now = DateTime.Now;
             var lastSeenUpdates = new Dictionary<string, string>();
             foreach (var t in tablets)
             {
@@ -1109,7 +1110,9 @@ public partial class AppSession : ObservableObject, IConnectionState, ISettingsC
                     // Key normalized to lower-case so the read side (keyed by the profile's
                     // Tablet name) matches even if the daemon's reported casing drifts from the
                     // profile's — detection is case-insensitive, so persistence must be too (#138).
-                    lastSeenUpdates[LastSeenKey(name)] = DateTime.Now.ToString("o");
+                    var key = LastSeenKey(name);
+                    if (ShouldPersistLastSeen(AppSettings.Get(key), now))
+                        lastSeenUpdates[key] = now.ToString("o");
                 }
                 detected.Add(ParseDetectedTablet(t));
             }
@@ -1255,6 +1258,16 @@ public partial class AppSession : ObservableObject, IConnectionState, ISettingsC
 
     /// <summary>Persistence key for a tablet's last-seen timestamp. Lower-cased so write (by detected
     /// daemon name) and read (by profile name) match case-insensitively, like detection does (#138).</summary>
+    private static readonly TimeSpan LastSeenWriteInterval = TimeSpan.FromMinutes(5);
+
+    internal static bool ShouldPersistLastSeen(string? storedIso, DateTime now)
+    {
+        if (string.IsNullOrEmpty(storedIso)) return true;
+        if (!DateTime.TryParse(storedIso, null, System.Globalization.DateTimeStyles.RoundtripKind, out var prev))
+            return true;
+        return (now - prev) >= LastSeenWriteInterval || now < prev;
+    }
+
     private static string LastSeenKey(string tabletName) => $"LastSeen:{tabletName.ToLowerInvariant()}";
 
     private readonly PressurePluginInstaller _pluginInstaller = new();

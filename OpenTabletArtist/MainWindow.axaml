@@ -14,10 +14,6 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1">
 
-    <Window.DataContext>
-        <vm:MainViewModel />
-    </Window.DataContext>
-
     <!-- Client area extended under the title bar (#titlebar): the Sakura backdrop now reaches the top
          edge instead of a gray system caption bar. The native min/max/close buttons stay (top-right);
          a drag strip below provides window move/maximize. OffScreenMargin keeps content on-screen when

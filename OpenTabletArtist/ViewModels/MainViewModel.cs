@@ -37,6 +37,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly MonitorCycleService _monitorCycle;
     private readonly MonitorCycleHotkeys _monitorHotkeys;
 
+    // Guard against re-entrant Activate/Deactivate calls and idempotent Dispose on tray-only quit.
+    private bool _windowActive = true;
+    private bool _disposed;
+
     // One cached settings VM per tablet (heavy: holds subscriptions). Reconciled on each data load.
     private readonly Dictionary<string, TabletDetailViewModel> _tabletDetails = new(StringComparer.OrdinalIgnoreCase);
 
@@ -647,6 +651,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _ = _session.ReloadAsync();
     }
 
+    /// <summary>Pause or resume active daemon debug streams when the host window hides to tray or restores.</summary>
+    public void SetWindowActive(bool active)
+    {
+        if (_disposed || _windowActive == active) return;
+        _windowActive = active;
+        if (!active)
+        {
+            if (ReferenceEquals(CurrentPage, Test))
+                _ = Test.DeactivateAsync();
+            if (ReferenceEquals(CurrentPage, Advanced))
+                _ = Diagnostics.StopDebuggingAsync();
+            foreach (var vm in _tabletDetails.Values)
+                vm.StopLiveInput();
+        }
+        else
+        {
+            if (ReferenceEquals(CurrentPage, Test))
+                _ = Test.ActivateAsync();
+        }
+    }
+
     partial void OnCurrentPageChanged(ObservableObject? oldValue, ObservableObject? newValue)
     {
         // Stop the debug stream when leaving the ADVANCED tabbed page (which hosts Diagnostics).
@@ -690,6 +715,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _session.DataLoaded -= RebuildTablets;
         _session.DataLoaded -= ReconcileOpenTabletDetails;
         _session.SettingsReplaced -= ResetEditorInput;

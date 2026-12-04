@@ -50,4 +50,33 @@ public class AppStartupTests
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void CreateLazyWindow_DefersConstructionUntilRequested_AndReusesInstance()
+    {
+        int calls = 0;
+        var (getOrCreate, peek) = App.CreateLazyWindow(() =>
+        {
+            calls++;
+            return new Window { Width = 400, Height = 300 };
+        });
+
+        Assert.Equal(0, calls);
+        Assert.Null(peek());
+
+        var first = getOrCreate();
+        try
+        {
+            Assert.Equal(1, calls);
+            Assert.Same(first, peek());
+
+            var second = getOrCreate();
+            Assert.Same(first, second);
+            Assert.Equal(1, calls);
+        }
+        finally
+        {
+            first.Close();
+        }
+    }
 }

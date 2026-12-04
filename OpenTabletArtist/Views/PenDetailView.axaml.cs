@@ -3,6 +3,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using OpenTabletArtist.Helpers;
 using OpenTabletArtist.ViewModels;
 
 namespace OpenTabletArtist.Views;
@@ -14,9 +15,12 @@ namespace OpenTabletArtist.Views;
 /// pivot is visible (same treatment the tablet page used for its Dynamics tab, #102).</summary>
 public partial class PenDetailView : UserControl, ITabbedContent
 {
+    private readonly WindowActiveObserver _hostObserver;
+
     public PenDetailView()
     {
         InitializeComponent();
+        _hostObserver = new WindowActiveObserver(_ => UpdateLiveInput());
     }
 
     private TabletDetailViewModel? Vm => DataContext as TabletDetailViewModel;
@@ -28,6 +32,7 @@ public partial class PenDetailView : UserControl, ITabbedContent
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _hostObserver.Attach(this);
         if (Vm != null) Vm.TabRequested += OnTabRequested;
         if (Vm?.ConsumePendingTab() is { } pending) SelectTab(pending);
 
@@ -43,6 +48,7 @@ public partial class PenDetailView : UserControl, ITabbedContent
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _hostObserver.Detach();
         if (Vm != null) Vm.TabRequested -= OnTabRequested;
         DynamicsTab.IsCheckedChanged -= OnDynamicsTabChanged;
         TiltTab.IsCheckedChanged -= OnDynamicsTabChanged;
@@ -68,7 +74,8 @@ public partial class PenDetailView : UserControl, ITabbedContent
     private void UpdateLiveInput()
     {
         if (Vm is not { } vm) return;
-        if (DynamicsTab.IsChecked == true || TiltTab.IsChecked == true) vm.StartLiveInput();
+        if (_hostObserver.IsActive && (DynamicsTab.IsChecked == true || TiltTab.IsChecked == true))
+            vm.StartLiveInput();
         else vm.StopLiveInput();
     }
 

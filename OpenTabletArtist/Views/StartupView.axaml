@@ -17,7 +17,8 @@
             </StackPanel>
         </c:Section>
 
-        <!-- Fallback when the run-at-startup mechanism isn't available (non-Windows). -->
+        <!-- Fallback when the run-at-startup mechanism isn't available (an OS that is none of Windows,
+             Linux or macOS). -->
         <c:Section IsVisible="{Binding !StartupSupported}">
             <TextBlock Text="Run at startup isn't available on this platform."
                        TextWrapping="Wrap"

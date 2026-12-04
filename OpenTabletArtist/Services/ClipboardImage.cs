@@ -5,10 +5,10 @@ using System.Runtime.InteropServices;
 namespace OpenTabletArtist.Services;
 
 /// <summary>
-/// Copies a raster image to the Windows clipboard as a device-independent bitmap (CF_DIB), which
-/// pastes into Paint, Office, browsers, chat apps, etc. Windows-only (a no-op returning false
-/// elsewhere). Input is top-down 32-bit BGRA (row stride = width*4); the drawing is opaque, so the
-/// alpha byte is ignored by consumers.
+/// Copies a raster image to the system clipboard so it pastes into Paint, Office, browsers, chat apps,
+/// etc.: a device-independent bitmap (CF_DIB) on Windows, a PNG piped to <c>wl-copy</c> / <c>xclip</c> on
+/// Linux, and a PNG placed on the general <c>NSPasteboard</c> on macOS. Input is top-down 32-bit BGRA
+/// (row stride = width*4); the drawing is opaque, so the alpha byte is ignored by consumers.
 /// </summary>
 public static class ClipboardImage
 {
@@ -28,10 +28,11 @@ public static class ClipboardImage
     public static bool CopyBgra(byte[] bgraTopDown, int width, int height)
     {
         if (width <= 0 || height <= 0) return false;
-        if (OperatingSystem.IsLinux()) return CopyBgraLinux(bgraTopDown, width, height);
-        if (!OperatingSystem.IsWindows()) return false;
         int stride = width * 4;
         if (bgraTopDown.Length < (long)stride * height) return false;
+        if (OperatingSystem.IsLinux()) return CopyBgraLinux(bgraTopDown, width, height);
+        if (OperatingSystem.IsMacOS()) return CopyPngMac(EncodePng(bgraTopDown, width, height));
+        if (!OperatingSystem.IsWindows()) return false;
 
         int dataSize = stride * height;
         IntPtr hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)(HeaderSize + dataSize));
@@ -78,17 +79,59 @@ public static class ClipboardImage
         }
     }
 
+    /// <summary>The image as a PNG, which is what the Linux tools and the macOS pasteboard both take.</summary>
+    internal static byte[] EncodePng(byte[] bgraTopDown, int width, int height)
+    {
+        using var bmp = new SkiaSharp.SKBitmap(width, height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);
+        var span = bmp.GetPixelSpan();
+        bgraTopDown.AsSpan(0, width * 4 * height).CopyTo(span);
+        using var data = bmp.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    /// <summary>
+    /// Puts a PNG on the general pasteboard under <c>public.png</c>, the type Preview, Photoshop, Krita,
+    /// browsers and chat apps all read. Through AppKit directly instead of a helper process:
+    /// <c>pbcopy</c> only takes text, and the alternative (AppleScript reading a temporary file) leaves a
+    /// file behind and asks the user for an automation grant.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    internal static bool CopyPngMac(byte[] png)
+    {
+        if (png.Length == 0) return false;
+        try
+        {
+            MacObjC.EnsureAppKit();
+            return MacObjC.WithPool(() =>
+            {
+                var pasteboard = MacObjC.Send(MacObjC.Class("NSPasteboard"), MacObjC.Selector("generalPasteboard"));
+                if (pasteboard == IntPtr.Zero) return false;
+
+                var handle = GCHandle.Alloc(png, GCHandleType.Pinned);
+                try
+                {
+                    // dataWithBytes:length: copies, so the array can be unpinned as soon as it returns.
+                    var data = MacObjC.Send(MacObjC.Class("NSData"), MacObjC.Selector("dataWithBytes:length:"),
+                        handle.AddrOfPinnedObject(), (nuint)png.Length);
+                    if (data == IntPtr.Zero) return false;
+
+                    MacObjC.SendInt(pasteboard, MacObjC.Selector("clearContents"));
+                    return MacObjC.SendBool(pasteboard, MacObjC.Selector("setData:forType:"),
+                        data, MacObjC.NSString("public.png"));
+                }
+                finally { handle.Free(); }
+            });
+        }
+        catch
+        {
+            return false; // AppKit unavailable (a headless host): the caller shows its failure hint
+        }
+    }
+
     private static bool CopyBgraLinux(byte[] bgraTopDown, int width, int height)
     {
         // Encode as PNG via SkiaSharp and pipe to a clipboard tool.
-        byte[] png;
-        using (var bmp = new SkiaSharp.SKBitmap(width, height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul))
-        {
-            var span = bmp.GetPixelSpan();
-            bgraTopDown.AsSpan(0, width * 4 * height).CopyTo(span);
-            using var data = bmp.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-            png = data.ToArray();
-        }
+        var png = EncodePng(bgraTopDown, width, height);
 
         string[][] commands =
         [
@@ -120,10 +163,10 @@ public static class ClipboardImage
 
     [DllImport("kernel32.dll")] private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
     [DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr hMem);
-    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GlobalUnlock(IntPtr hMem);
+    [DllImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool GlobalUnlock(IntPtr hMem);
     [DllImport("kernel32.dll")] private static extern IntPtr GlobalFree(IntPtr hMem);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool OpenClipboard(IntPtr hWndNewOwner);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool CloseClipboard();
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool EmptyClipboard();
+    [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+    [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool CloseClipboard();
+    [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool EmptyClipboard();
     [DllImport("user32.dll")] private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
 }

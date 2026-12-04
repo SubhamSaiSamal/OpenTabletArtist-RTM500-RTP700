@@ -1122,6 +1122,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     partial void OnDisablePressureChanged(bool value)
     {
         if (_skipPenInputPersist) return;
+        ActionHud.Show(value ? "Pen pressure off" : "Pen pressure on");
         _ = ApplySettingsChange(p => p.BindingSettings.DisablePressure = value);
     }
 
@@ -1135,6 +1136,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     partial void OnDisableTiltChanged(bool value)
     {
         if (_skipPenInputPersist) return;
+        ActionHud.Show(value ? "Pen tilt off" : "Pen tilt on");
         _ = ApplySettingsChange(p => p.BindingSettings.DisableTilt = value);
     }
 
@@ -1804,9 +1806,11 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
                 {
                     _selectedWheelAppKeys[idx] = key;
                     _writePreference(WheelAppKey(idx), key);
+                    if (idx == 0) RefreshTouchStripCycle(); // the cycle's modes are this application's
                 }));
         }
         Wheels = list;
+        RefreshTouchStripCycle();
     }
 
     private readonly Dictionary<int, string> _selectedWheelAppKeys = new();
@@ -1904,6 +1908,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     partial void OnWheelEnabledChanged(bool value)
     {
         if (_suppressWheelEnabledApply) return;
+        ActionHud.Show(value ? "Touch strip on" : "Touch strip off");
         _ = SetWheelEnabledAsync(value);
     }
 
@@ -1984,6 +1989,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     partial void OnAuxButtonsEnabledChanged(bool value)
     {
         if (_suppressAuxEnabledApply) return;
+        ActionHud.Show(value ? "Express keys on" : "Express keys off");
         _ = SetAuxButtonsEnabledAsync(value);
     }
 
@@ -2508,6 +2514,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowMappingCustom));
         OnPropertyChanged(nameof(MappingValidityText));
         UpdateActiveAreaSizePercent();
+        RefreshLeftHanded();
     }
 
     // ── Active-area editing (#199): interactive resize/move (from the diagram) + a Size slider ──
@@ -2853,6 +2860,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             _deviceData.DataLoaded -= RefreshConfigOverride;
         }
         DeveloperSettings.Instance.PropertyChanged -= OnDeveloperSettingsChanged;
+        TouchStripCycle = null; // unsubscribes from the shared shortcut
         StopLiveInput();
         _wheelThresholdDebounce.Dispose();
         _persistDebounce.Dispose();

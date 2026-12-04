@@ -257,4 +257,43 @@ public class ProfileSwitchServiceTests
         Assert.Equal(success ? null : result, failure);
         Assert.Equal(1, settings.RestoreCalls);
     }
+
+    /// <summary>
+    /// A load nobody asked for by name (the focused application changed) never puts a question to the artist
+    /// and never discards their unsaved work: it is skipped, and says which preset it would have been.
+    /// </summary>
+    [Fact]
+    public async Task AnAutomaticLoad_IsSkipped_WhenThereAreUnsavedChanges()
+    {
+        var (service, settings, _) = Open();
+        var asked = false;
+        string? skipped = null;
+        var announced = false;
+        service.BeforeReplaceAsync = _ => { asked = true; return Task.FromResult(true); };
+        service.AutoSwitchSkipped += name => skipped = name;
+        service.Switched += _ => announced = true;
+
+        Assert.False(await service.SwitchToAsync("Draw", automatic: true));
+
+        Assert.False(asked);
+        Assert.Equal("Draw", skipped);
+        Assert.Equal(0, settings.ApplyCalls);
+        Assert.False(announced);
+    }
+
+    [Fact]
+    public async Task AnAutomaticLoad_GoesAhead_WhenThereIsNothingToLose_AndSaysItWasAutomatic()
+    {
+        var (service, settings, _) = Open();
+        settings.Changes = false;
+        bool? automatic = null;
+        service.Switched += _ => automatic = service.LastSwitchWasAutomatic;
+
+        Assert.True(await service.SwitchToAsync("Draw", automatic: true));
+        Assert.Equal(1, settings.ApplyCalls);
+        Assert.True(automatic);
+
+        Assert.True(await service.SwitchToAsync("Draw")); // a load by hand afterwards is not
+        Assert.False(automatic);
+    }
 }

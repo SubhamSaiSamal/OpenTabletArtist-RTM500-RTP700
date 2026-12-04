@@ -61,7 +61,8 @@ public class HotkeyChordTests
     {
         var chord = new HotkeyChord(KeyModifiers.Control | KeyModifiers.Alt, key);
 
-        Assert.Equal(expected, chord.Display);
+        // Named for one OS: Alt is printed "Option" on a Mac keyboard.
+        Assert.Equal(expected, chord.DisplayOn(HotkeyOs.Windows));
     }
 
     /// <summary>Same modifier order as the capture dialog's chips, so a chord reads the same way in
@@ -72,8 +73,100 @@ public class HotkeyChordTests
         var chord = new HotkeyChord(
             KeyModifiers.Meta | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Control, Key.D1);
 
-        Assert.Equal("Ctrl+Alt+Shift+Win+1", chord.Display);
+        Assert.Equal("Ctrl+Alt+Shift+Win+1", chord.DisplayOn(HotkeyOs.Windows));
     }
+
+    /// <summary>The same four modifier keys are printed differently on each platform's keyboard.</summary>
+    [Theory]
+    [InlineData(HotkeyOs.Windows, "Ctrl+Alt+Shift+Win+1")]
+    [InlineData(HotkeyOs.MacOS, "Ctrl+Option+Shift+Cmd+1")]
+    [InlineData(HotkeyOs.Linux, "Ctrl+Alt+Shift+Super+1")]
+    public void DisplayOn_SpellsModifiersForThePlatform(HotkeyOs os, string expected)
+    {
+        var chord = new HotkeyChord(
+            KeyModifiers.Meta | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Control, Key.D1);
+
+        Assert.Equal(expected, chord.DisplayOn(os));
+    }
+
+    [Fact]
+    public void MacKeyCode_MapsPhysicalKeyPositions()
+    {
+        // kVK_ANSI_* from HIToolbox/Events.h. The letters are not in alphabetical order there, which is
+        // why a table and not arithmetic, and why the table is worth pinning.
+        Assert.Equal(0x00u, new HotkeyChord(KeyModifiers.Control, Key.A).MacKeyCode);
+        Assert.Equal(0x0Bu, new HotkeyChord(KeyModifiers.Control, Key.B).MacKeyCode);
+        Assert.Equal(0x06u, new HotkeyChord(KeyModifiers.Control, Key.Z).MacKeyCode);
+        Assert.Equal(0x1Du, new HotkeyChord(KeyModifiers.Control, Key.D0).MacKeyCode);
+        Assert.Equal(0x12u, new HotkeyChord(KeyModifiers.Control, Key.D1).MacKeyCode);
+        Assert.Equal(0x17u, new HotkeyChord(KeyModifiers.Control, Key.D5).MacKeyCode);
+        Assert.Equal(0x16u, new HotkeyChord(KeyModifiers.Control, Key.D6).MacKeyCode);
+        Assert.Equal(0x7Au, new HotkeyChord(KeyModifiers.Control, Key.F1).MacKeyCode);
+        Assert.Equal(0x6Fu, new HotkeyChord(KeyModifiers.Control, Key.F12).MacKeyCode);
+        Assert.Equal(0x52u, new HotkeyChord(KeyModifiers.Control, Key.NumPad0).MacKeyCode);
+    }
+
+    [Fact]
+    public void MacKeyCode_DistinguishesTheAKeyFromNoKey()
+    {
+        // 0 is a real key code on macOS (A), so "unmapped" needs a sentinel of its own.
+        Assert.Equal(HotkeyChord.NoMacKeyCode, new HotkeyChord(KeyModifiers.Control, Key.F24).MacKeyCode);
+        Assert.Equal(HotkeyChord.NoMacKeyCode, new HotkeyChord(KeyModifiers.Control, Key.Space).MacKeyCode);
+    }
+
+    [Fact]
+    public void CarbonModifiers_CombinesFlags()
+    {
+        Assert.Equal(0x0100u, new HotkeyChord(KeyModifiers.Meta, Key.A).CarbonModifiers);
+        Assert.Equal(0x1000u | 0x0800u | 0x0200u,
+            new HotkeyChord(KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Shift, Key.A).CarbonModifiers);
+    }
+
+    [Fact]
+    public void X11_MapsKeysymsAndModifierMasks()
+    {
+        Assert.Equal(0x61u, new HotkeyChord(KeyModifiers.Control, Key.A).X11Keysym);     // XK_a
+        Assert.Equal(0x39u, new HotkeyChord(KeyModifiers.Control, Key.D9).X11Keysym);    // XK_9
+        Assert.Equal(0xFFBEu, new HotkeyChord(KeyModifiers.Control, Key.F1).X11Keysym);  // XK_F1
+        Assert.Equal(0xFFC9u, new HotkeyChord(KeyModifiers.Control, Key.F12).X11Keysym); // XK_F12
+        Assert.Equal(0xFFB0u, new HotkeyChord(KeyModifiers.Control, Key.NumPad0).X11Keysym);
+        Assert.Equal(0u, new HotkeyChord(KeyModifiers.Control, Key.Space).X11Keysym);
+
+        // ShiftMask | ControlMask | Mod1Mask (Alt) | Mod4Mask (Super)
+        Assert.Equal(0x01u | 0x04u | 0x08u | 0x40u, new HotkeyChord(
+            KeyModifiers.Shift | KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta, Key.A).X11Modifiers);
+    }
+
+    [Fact]
+    public void AsButtonCombo_IsTheKeystrokeATabletButtonCanSend()
+    {
+        var combo = new HotkeyChord(KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Shift, Key.F12).AsButtonCombo();
+
+        Assert.NotNull(combo);
+        Assert.True(combo!.Ctrl && combo.Alt && combo.Shift);
+        Assert.Equal("F12", combo.Key);
+        // Digits are stored under the driver's own name for them.
+        Assert.Equal("D7", new HotkeyChord(KeyModifiers.Control, Key.D7).AsButtonCombo()!.Key);
+    }
+
+    [Fact]
+    public void AsButtonCombo_IsNullForWhatAButtonCannotPress()
+    {
+        // A button binding has no Meta modifier, and the numpad and F13+ are not in its key list.
+        Assert.Null(new HotkeyChord(KeyModifiers.Meta | KeyModifiers.Control, Key.A).AsButtonCombo());
+        Assert.Null(new HotkeyChord(KeyModifiers.Control, Key.NumPad1).AsButtonCombo());
+        Assert.Null(new HotkeyChord(KeyModifiers.Control, Key.F13).AsButtonCombo());
+    }
+
+    [Theory]
+    [InlineData(false, null, null, HotkeyAvailability.Available)]      // Windows / macOS
+    [InlineData(true, "x11", null, HotkeyAvailability.Available)]
+    [InlineData(true, "wayland", null, HotkeyAvailability.Limited)]
+    [InlineData(true, "Wayland", null, HotkeyAvailability.Limited)]
+    [InlineData(true, null, "wayland-0", HotkeyAvailability.Limited)]  // session type unset, socket present
+    public void SessionAvailability_ReportsWaylandAsLimited(
+        bool isLinux, string? sessionType, string? waylandDisplay, HotkeyAvailability expected)
+        => Assert.Equal(expected, GlobalHotkeyService.SessionAvailability(isLinux, sessionType, waylandDisplay));
 
     /// <summary>Display is for people and Serialize is for the settings file; decoupling them is the
     /// whole point, so a friendlier Display must not have changed what is written to disk.</summary>
@@ -83,7 +176,7 @@ public class HotkeyChordTests
         var chord = new HotkeyChord(KeyModifiers.Control | KeyModifiers.Alt, Key.D9);
 
         Assert.Equal("Ctrl+Alt+D9", chord.Serialize());
-        Assert.Equal("Ctrl+Alt+9", chord.Display);
+        Assert.Equal("Ctrl+Alt+9", chord.DisplayOn(HotkeyOs.Windows));
 
         // ...and what was already on disk still reads back.
         Assert.True(HotkeyChord.TryParse("Ctrl+Alt+D9", out var parsed));

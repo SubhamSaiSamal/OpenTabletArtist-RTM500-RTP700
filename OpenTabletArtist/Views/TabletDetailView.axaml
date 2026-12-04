@@ -423,6 +423,28 @@
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
                             </Grid>
+
+                            <!-- Left-handed mode: one switch for turning the tablet round. It turns the
+                                 area 180°, and the two ticks say what else turns with it. They are fixed
+                                 while the mode is on, because "off" undoes exactly what "on" did. -->
+                            <StackPanel Margin="0,12,0,0" Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="Left-handed mode" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <ToggleSwitch IsChecked="{Binding LeftHanded}" OnContent="" OffContent=""
+                                                  MinWidth="0" VerticalAlignment="Center"
+                                                  IsEnabled="{Binding CanToggleLeftHanded}"
+                                                  ToolTip.Tip="Turn the tablet round so the express keys sit under your other hand. Turns the active area 180° and, if ticked below, flips the express-key order and the touch strip direction with it. Switch it off to put everything back." />
+                                </StackPanel>
+                                <WrapPanel ItemSpacing="18" LineSpacing="4" IsEnabled="{Binding CanEditLeftHandedOptions}">
+                                    <CheckBox Content="Reverse express key order"
+                                              IsChecked="{Binding LeftHandedReverseKeys}"
+                                              ToolTip.Tip="B1 takes what the last key had, and so on, so the key nearest your thumb keeps its action." />
+                                    <CheckBox Content="Invert touch strip"
+                                              IsChecked="{Binding LeftHandedInvertStrip}"
+                                              ToolTip.Tip="Slide Up and Slide Down trade places, so sliding away from you still does what it did." />
+                                </WrapPanel>
+                            </StackPanel>
                             <!-- Full-tablet vs. active-area comparison table (#area-table): a row per metric,
                                  a TABLET column (the whole digitizer) and an ACTIVE AREA column (the effective
                                  mapped region). Every measurement carries both units, as the About tab's do
@@ -1015,6 +1037,91 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <!-- Mode cycling: a global shortcut steps the strip through the ticked modes, like the
+                     centre button of a touch ring, and "Put on a button" makes an express key or pen
+                     button press that shortcut. Hidden when there is no shortcut service (the tray
+                     dialog). -->
+                <StackPanel Margin="0,22,0,0" Spacing="10" IsVisible="{Binding ShowTouchStripCycle}">
+                    <TextBlock Classes="SectionLabel" Text="MODE CYCLING" Margin="2,0,0,0" />
+                    <ctrl:Entity>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" MinWidth="0">
+                                <TextBlock Classes="CardTitle" Text="Cycle touch strip mode" />
+                                <TextBlock Classes="Detail" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Text="Each press moves the strip to the next ticked mode and shows its name." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                                        VerticalAlignment="Center">
+                                <PathIcon Data="{StaticResource IconKeyboard}" Width="15" Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource AccentBrush}"
+                                          IsVisible="{Binding HasTouchStripCycleShortcut}" />
+                                <TextBlock Text="{Binding TouchStripCycleShortcut}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                           IsVisible="{Binding HasTouchStripCycleShortcut}" />
+                                <TextBlock Text="Not set" FontStyle="Italic"
+                                           Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasTouchStripCycleShortcut}" />
+                                <ctrl:IconButton Icon="{StaticResource IconDotsHorizontal}"
+                                                 VerticalAlignment="Center"
+                                                 ToolTip.Tip="Shortcut actions"
+                                                 AutomationProperties.Name="Shortcut actions">
+                                    <ctrl:IconButton.Flyout>
+                                        <MenuFlyout>
+                                            <MenuItem Header="Assign shortcut…"
+                                                      Command="{Binding AssignTouchStripCycleShortcutCommand}" />
+                                            <MenuItem Header="Clear shortcut"
+                                                      Command="{Binding ClearTouchStripCycleShortcutCommand}" />
+                                        </MenuFlyout>
+                                    </ctrl:IconButton.Flyout>
+                                </ctrl:IconButton>
+                            </StackPanel>
+                        </Grid>
+                    </ctrl:Entity>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,0,0,0">
+                        <!-- Each item carries its own command: a flyout is outside this page's visual
+                             tree, so only the item's own DataContext reaches it. -->
+                        <Button Content="Put on a button" Padding="12,6"
+                                ToolTip.Tip="Make an express key or pen button press the cycle shortcut. A shortcut is assigned for you if there is none.">
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <ItemsControl ItemsSource="{Binding TouchStripCycleTriggers}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Label}" Command="{Binding BindCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Background="Transparent" BorderThickness="0"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Left" Padding="10,6" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <TextBlock Text="{Binding TouchStripCycleStatus}" TextWrapping="Wrap" MaxWidth="420"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   IsVisible="{Binding HasTouchStripCycleStatus}" />
+                    </StackPanel>
+
+                    <TextBlock Classes="Detail" Text="Modes in the cycle" Margin="2,4,0,0" />
+                    <ItemsControl ItemsSource="{Binding TouchStripCycleModes}" Margin="2,0,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="18" LineSpacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Title}" IsChecked="{Binding InCycle}"
+                                          ToolTip.Tip="{Binding Summary}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
 
             <!-- What a wheel binding is. Always shown: the pivot itself is hidden when the tablet
@@ -1028,6 +1135,8 @@
                                Text="Slide along the strip and the vertical bar follows it live — a quick way to verify input before binding anything to it." />
                     <TextBlock TextWrapping="Wrap"
                                Text="Enable touch strip switches every binding off without deleting anything. Turn it back on and your mappings return." />
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Mode cycling gives the strip several jobs. Tick the modes you use, put the cycle shortcut on an express key or pen button, and each press steps to the next one. The modes come from the application chosen under App Presets." />
                 </StackPanel>
             </StackPanel>
             </WrapPanel>

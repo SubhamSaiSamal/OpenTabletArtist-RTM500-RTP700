@@ -99,6 +99,11 @@ public partial class App : Application
             // opening a duplicate window (#191). The signal arrives off the UI thread — marshal first.
             Program.Instance.ListenForActivation(() =>
                 Dispatcher.UIThread.Post(() => getOrCreateWindow().BringToFront()));
+
+            // The opt-in daily update check. Posted at idle priority so it never delays the window, and
+            // it does nothing at all unless the artist switched it on.
+            Dispatcher.UIThread.Post(() => _ = vm.Dashboard.About.AutoCheckForUpdatesAsync(),
+                DispatcherPriority.ContextIdle);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -117,9 +122,25 @@ public partial class App : Application
     {
         var switchSub = vm.ProfileSwitch;
         var cycleSub = vm.MonitorCycle;
+        var stripSub = vm.TouchStripModes;
 
-        void OnSwitched(string? snapshot) => Dispatcher.UIThread.Post(() =>
-            ProfileToast.Show(snapshot == null ? "Restored saved settings" : $"Switched to “{snapshot}”"));
+        // The optional HUD draws through the same toast window, in its pill form.
+        ActionHud.Presenter = ProfileToast.ShowPill;
+
+        // A load the artist asked for gets the card. One made because a window came to the front gets
+        // the pill: it happens every time they change application, and must not shout about it.
+        void OnSwitched(string? snapshot)
+        {
+            bool automatic = switchSub.LastSwitchWasAutomatic; // read now; the post runs later
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (automatic && snapshot != null) ProfileToast.ShowPill($"Preset: {snapshot}", "IconApplication");
+                else ProfileToast.Show(snapshot == null ? "Restored saved settings" : $"Switched to “{snapshot}”");
+            });
+        }
+        void OnAutoSwitchSkipped(string snapshot) => Dispatcher.UIThread.Post(() =>
+            ProfileToast.ShowPill($"Kept your unsaved changes; “{snapshot}” not loaded", "IconApplication"));
+        void OnStripCycled(string message) => Dispatcher.UIThread.Post(() => ProfileToast.Show(message, "IconButtonPointer"));
         void OnSwitchFailed(string snapshot) => Dispatcher.UIThread.Post(() =>
             ProfileToast.Show($"Couldn't load preset “{snapshot}”"));
         void OnRestoreFailed(SettingsRestoreStatus status) => Dispatcher.UIThread.Post(() => ProfileToast.Show(status switch
@@ -133,14 +154,19 @@ public partial class App : Application
         switchSub.Switched += OnSwitched;
         switchSub.SwitchFailed += OnSwitchFailed;
         switchSub.RestoreFailed += OnRestoreFailed;
+        switchSub.AutoSwitchSkipped += OnAutoSwitchSkipped;
         cycleSub.Cycled += OnMonitorCycled;
+        stripSub.Cycled += OnStripCycled;
 
         return () =>
         {
             switchSub.Switched -= OnSwitched;
             switchSub.SwitchFailed -= OnSwitchFailed;
             switchSub.RestoreFailed -= OnRestoreFailed;
+            switchSub.AutoSwitchSkipped -= OnAutoSwitchSkipped;
             cycleSub.Cycled -= OnMonitorCycled;
+            stripSub.Cycled -= OnStripCycled;
+            ActionHud.Presenter = null;
         };
     }
 

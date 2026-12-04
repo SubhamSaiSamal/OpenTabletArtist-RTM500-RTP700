@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace OpenTabletArtist.Services;
 
@@ -14,11 +15,13 @@ namespace OpenTabletArtist.Services;
 /// <list type="bullet">
 /// <item><b>Windows</b> — a named <see cref="Mutex"/> for the claim + a named <see cref="EventWaitHandle"/>
 /// the second instance sets.</item>
-/// <item><b>Linux</b> — an exclusive lock file for the claim + a Unix-domain socket the second instance
-/// connects to; the connection is the whole signal. Fully raises the window on X11; on Wayland the
-/// compositor may only flag the window for attention rather than foreground it, since it forbids an app
-/// from raising itself (#192).</item>
-/// <item><b>Other (macOS)</b> — a no-op: every launch is treated as primary (#140).</item>
+/// <item><b>Linux and macOS</b> — an exclusive lock file for the claim + a Unix-domain socket the second
+/// instance connects to; the connection is the whole signal. Fully raises the window on X11 and macOS; on
+/// Wayland the compositor may only flag the window for attention rather than foreground it, since it
+/// forbids an app from raising itself (#192). On macOS this covers the launches LaunchServices does not
+/// already fold into the running app: <c>open -n</c>, the binary run directly, and a login item racing a
+/// click on the Dock.</item>
+/// <item><b>Anything else</b> — a no-op: every launch is treated as primary.</item>
 /// </list>
 ///
 /// The name suffix is injectable so tests can use an isolated claim/channel per run.
@@ -33,16 +36,46 @@ public sealed class SingleInstance : IDisposable
     private RegisteredWaitHandle? _registration;
     private FileStream? _lockFile;
 
-    // Linux activation channel: the primary binds/listens on this socket, a second instance connects to it.
+    // Unix activation channel: the primary binds/listens on this socket, a second instance connects to it.
     private string? _socketPath;
     private Socket? _listenSocket;
-    private Thread? _acceptThread;
+    private CancellationTokenSource? _acceptCancel;
+
+    private readonly string _key;
 
     public SingleInstance(string? key = null)
     {
+        _key = key ?? "";
         var suffix = string.IsNullOrEmpty(key) ? "" : "." + key;
         _mutexName = "OpenTabletArtist.SingleInstance.Mutex" + suffix;
         _eventName = "OpenTabletArtist.SingleInstance.Show" + suffix;
+    }
+
+    /// <summary>Whether this platform uses the lock-file + Unix-socket channel.</summary>
+    private static bool UsesUnixChannel => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
+
+    /// <summary>
+    /// The lock file and socket for a Unix platform. Pure (everything it depends on is passed in), so the
+    /// naming is testable from any machine.
+    /// </summary>
+    /// <remarks>
+    /// Linux keeps the long names it has always used, so a new build still sees a running older one.
+    /// macOS gets short ones, and a hash in place of the key: a Unix socket path is limited to 104 bytes
+    /// there, and the per-user temporary directory (<c>/var/folders/…/T/</c>) spends half of that before
+    /// the file name starts.
+    /// </remarks>
+    internal static (string Lock, string Socket) UnixChannelPaths(
+        bool isMacOS, string directory, string mutexName, string eventName, string key)
+    {
+        if (!isMacOS)
+            return (Path.Combine(directory, mutexName + ".lock"), Path.Combine(directory, eventName + ".sock"));
+
+        var tag = key.Length == 0
+            ? ""
+            : "-" + Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)), 0, 6);
+        return (Path.Combine(directory, $"opentabletartist{tag}.lock"),
+                Path.Combine(directory, $"opentabletartist{tag}.sock"));
     }
 
     /// <summary>True once <see cref="TryAcquire"/> has decided this is the primary instance.</summary>
@@ -51,12 +84,12 @@ public sealed class SingleInstance : IDisposable
     /// <summary>
     /// Claim primary ownership. Returns true if this is the first instance (the caller should run
     /// normally); false if another instance already holds it (the caller should exit — the existing
-    /// instance has been signalled to surface its window). Always true off Windows.
+    /// instance has been signalled to surface its window).
     /// </summary>
     public bool TryAcquire()
     {
-        if (OperatingSystem.IsLinux())
-            return TryAcquireLinux();
+        if (UsesUnixChannel)
+            return TryAcquireUnix();
 
         if (!OperatingSystem.IsWindows())
         {
@@ -81,13 +114,17 @@ public sealed class SingleInstance : IDisposable
         return IsPrimary;
     }
 
-    private bool TryAcquireLinux()
+    private bool TryAcquireUnix()
     {
-        var dir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")
-                  ?? Path.Combine(Path.GetTempPath(), $"opentabletartist-{Environment.UserName}");
+        // macOS has no XDG_RUNTIME_DIR; its temporary directory is already private to the user.
+        var dir = OperatingSystem.IsMacOS()
+            ? Path.GetTempPath()
+            : Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")
+              ?? Path.Combine(Path.GetTempPath(), $"opentabletartist-{Environment.UserName}");
         Directory.CreateDirectory(dir);
-        var lockPath = Path.Combine(dir, _mutexName + ".lock");
-        _socketPath = Path.Combine(dir, _eventName + ".sock"); // where the primary listens for a nudge
+        string lockPath;
+        // _socketPath is where the primary listens for a nudge.
+        (lockPath, _socketPath) = UnixChannelPaths(OperatingSystem.IsMacOS(), dir, _mutexName, _eventName, _key);
         try
         {
             // FileShare.None ensures exclusive access — a second instance's open will throw IOException.
@@ -97,7 +134,7 @@ public sealed class SingleInstance : IDisposable
         catch (IOException)
         {
             IsPrimary = false;   // another instance holds the lock
-            NudgePrimaryLinux(); // ask it to surface its window (best-effort)
+            NudgePrimaryUnix(); // ask it to surface its window (best-effort)
         }
         return IsPrimary;
     }
@@ -105,7 +142,7 @@ public sealed class SingleInstance : IDisposable
     /// <summary>Second-instance side: connect to the primary's socket to signal it. The connection itself
     /// is the signal (no payload); the primary's accept loop reacts. Best-effort — if the primary is still
     /// starting up (socket not yet bound) or the file is stale, the connect just fails and we exit anyway.</summary>
-    private void NudgePrimaryLinux()
+    private void NudgePrimaryUnix()
     {
         if (_socketPath == null) return;
         try
@@ -125,9 +162,9 @@ public sealed class SingleInstance : IDisposable
     {
         if (!IsPrimary) return;
 
-        if (OperatingSystem.IsLinux())
+        if (UsesUnixChannel)
         {
-            ListenForActivationLinux(onActivate);
+            ListenForActivationUnix(onActivate);
             return;
         }
 
@@ -138,7 +175,7 @@ public sealed class SingleInstance : IDisposable
             _showEvent, (_, _) => onActivate(), state: null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
-    private void ListenForActivationLinux(Action onActivate)
+    private void ListenForActivationUnix(Action onActivate)
     {
         if (_socketPath == null) return;
         try
@@ -158,23 +195,20 @@ public sealed class SingleInstance : IDisposable
             return; // dedup still works; we just can't be nudged to the front
         }
 
-        // Blocking accept loop on a background thread. Disposing the listener unblocks Accept (it throws),
-        // which ends the loop. Each connection is one "surface the window" request.
-        _acceptThread = new Thread(() => AcceptLoop(_listenSocket, onActivate))
-        {
-            IsBackground = true,
-            Name = "OTA-single-instance",
-        };
-        _acceptThread.Start();
+        // Each connection is one "surface the window" request. The accept is asynchronous, not a thread
+        // parked in a blocking Accept: closing a socket does not wake a blocked accept on macOS, and
+        // Socket.Dispose waits for the call it could not interrupt, so shutdown would never finish there.
+        _acceptCancel = new CancellationTokenSource();
+        _ = AcceptLoopAsync(_listenSocket, onActivate, _acceptCancel.Token);
     }
 
-    private static void AcceptLoop(Socket listener, Action onActivate)
+    private static async Task AcceptLoopAsync(Socket listener, Action onActivate, CancellationToken stop)
     {
-        while (true)
+        while (!stop.IsCancellationRequested)
         {
             Socket client;
-            try { client = listener.Accept(); }
-            catch { break; } // listener disposed on shutdown (or a fatal socket error) — stop listening
+            try { client = await listener.AcceptAsync(stop).ConfigureAwait(false); }
+            catch { break; } // cancelled or disposed on shutdown (or a fatal socket error): stop listening
             try { onActivate(); } catch { /* activation callback must never kill the loop */ }
             try { client.Dispose(); } catch { }
         }
@@ -187,13 +221,14 @@ public sealed class SingleInstance : IDisposable
         _showEvent?.Dispose();
         _showEvent = null;
 
-        // Closing the listener unblocks the accept loop (Accept throws → the thread exits).
+        // Cancelling ends the pending accept, and with it the loop; then the listener can close.
         if (_listenSocket != null)
         {
+            try { _acceptCancel?.Cancel(); } catch { }
             try { _listenSocket.Dispose(); } catch { }
             _listenSocket = null;
-            _acceptThread?.Join(500); // best-effort; it's a background thread so exit isn't blocked regardless
-            _acceptThread = null;
+            _acceptCancel?.Dispose();
+            _acceptCancel = null;
         }
         if (_socketPath != null && IsPrimary)
         {

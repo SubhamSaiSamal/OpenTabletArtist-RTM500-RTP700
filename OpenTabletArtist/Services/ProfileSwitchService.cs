@@ -26,9 +26,20 @@ public sealed class ProfileSwitchService
     public Func<bool>? HasPendingInput { get; set; }
     public event Action<string?>? Switched;
     public event Action<string>? SwitchFailed;
+
+    /// <summary>An automatic load was not made because it would have discarded something of the artist's
+    /// (unsaved changes, or input not yet submitted). Carries the preset that was not loaded.</summary>
+    public event Action<string>? AutoSwitchSkipped;
+
+    /// <summary>Whether the load <see cref="Switched"/> is being raised for was automatic (the focused
+    /// application changed) and not asked for by name. Read it from a <see cref="Switched"/> handler.</summary>
+    public bool LastSwitchWasAutomatic { get; private set; }
     public event Action<SettingsRestoreStatus>? RestoreFailed;
 
-    public async Task<bool> SwitchToAsync(string snapshotName)
+    /// <param name="automatic">The load was not asked for by name (per-app switching). An automatic load
+    /// never puts a question to the artist: where a manual one would ask about unsaved changes, this one
+    /// is skipped, raising <see cref="AutoSwitchSkipped"/>.</param>
+    public async Task<bool> SwitchToAsync(string snapshotName, bool automatic = false)
     {
         if (_replacing) return false;
         _replacing = true;
@@ -55,6 +66,11 @@ public sealed class ProfileSwitchService
                     PresetCompletion.Complete(settings, _settings.CurrentSettings))
                 && _settings.Stamp == stamp
                 && HasPendingInput?.Invoke() != true;
+            if (!nothingToLose && automatic)
+            {
+                AutoSwitchSkipped?.Invoke(snapshotName);
+                return false;
+            }
             if (!nothingToLose && BeforeReplaceAsync is { } confirm && !await confirm(false)) return false;
             var outcome = await _settings.ApplyLoadedSettingsAsync(
                 PresetCompletion.Complete(settings, _settings.CurrentSettings));
@@ -64,6 +80,7 @@ public sealed class ProfileSwitchService
                 SwitchFailed?.Invoke(snapshotName);
                 return false;
             }
+            LastSwitchWasAutomatic = automatic;
             Switched?.Invoke(snapshotName);
             return true;
         }
@@ -83,6 +100,7 @@ public sealed class ProfileSwitchService
                 RestoreFailed?.Invoke(outcome.Status);
                 return false;
             }
+            LastSwitchWasAutomatic = false;
             Switched?.Invoke(null);
             return true;
         }

@@ -26,7 +26,7 @@
                  on top of any explicit one. -->
             <TextBlock TextWrapping="Wrap" LineHeight="22"
                        Foreground="{DynamicResource TextSecondaryBrush}"><Run
-                Text="OpenTabletArtist is an alternative, artist-friendly experience for OpenTabletDriver on Windows. " /><Run
+                Text="OpenTabletArtist is an alternative, artist-friendly experience for OpenTabletDriver on Windows, Linux and macOS. " /><Run
                 Text="{Binding AppVersionSentence}" /></TextBlock>
 
             <!-- Source code, releases, help and the user manual as one row of links, wrapping when
@@ -74,6 +74,33 @@
                                TextDecorations="Underline" VerticalAlignment="Center" />
                 </Button>
             </WrapPanel>
+
+            <!-- Updates. The button asks GitHub for the latest release when pressed; the toggle beneath it
+                 is the opt-in for asking once a day at startup. Nothing is checked until one of the two
+                 is used, and the result is a line here, never a dialog. -->
+            <StackPanel Margin="0,16,0,0" Spacing="8">
+                <WrapPanel ItemSpacing="14" LineSpacing="8">
+                    <Button Content="Check for updates" Padding="12,6"
+                            Command="{Binding CheckForUpdatesCommand}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="Ask GitHub whether a newer release is published" />
+                    <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               IsVisible="{Binding HasUpdateStatus}" />
+                    <Button Command="{Binding OpenUrlCommand}" CommandParameter="{Binding LatestReleaseUrl}"
+                            Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                            VerticalAlignment="Center" ToolTip.Tip="{Binding LatestReleaseUrl}"
+                            IsVisible="{Binding IsUpdateAvailable}">
+                        <TextBlock Text="{Binding DownloadLabel}"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   TextDecorations="Underline" VerticalAlignment="Center" />
+                    </Button>
+                </WrapPanel>
+                <c:ToggleSetting Label="Check for updates when OpenTabletArtist starts"
+                                 Description="Asks GitHub once a day and shows a line here when a newer release is out. Off by default."
+                                 IsChecked="{Binding AutoCheckForUpdates}" />
+            </StackPanel>
         </StackPanel>
     </c:Section>
 </UserControl>

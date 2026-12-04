@@ -24,6 +24,7 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
     private readonly IDialogService _dialogs;
     private readonly IProfileHotkeys _hotkeys;
     private readonly ProfileSwitchService _profileSwitch;
+    private readonly IAppAutoSwitch? _autoSwitch;
 
     [ObservableProperty] private List<PresetInfo> _presets = [];
     [ObservableProperty] private string _presetDirectory = "";
@@ -44,12 +45,63 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
         Presets = Arrange(Presets);
     }
 
+    // ── Per-app switching ────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Whether the page offers per-app switching at all.</summary>
+    public bool AutoSwitchSupported => _autoSwitch is { IsSupported: true };
+
+    /// <summary>Load a preset when an application it is linked to takes focus. Off by default.</summary>
+    [ObservableProperty] private bool _autoSwitchEnabled;
+
+    partial void OnAutoSwitchEnabledChanged(bool value)
+    {
+        if (_autoSwitch != null) _autoSwitch.Enabled = value;
+    }
+
+    /// <summary>Choose the applications a preset loads for.</summary>
+    [RelayCommand]
+    private async Task EditAutoSwitchApps(string name)
+    {
+        if (_autoSwitch == null) return;
+
+        var current = AppAutoSwitchRules.FormatDisplay(_autoSwitch.AppsFor(name));
+        var seen = _autoSwitch.LastOtherApp;
+        var prompt = "Applications that load this preset when they come to the front, separated by commas "
+                     + "(for example: krita, Photoshop). Leave it empty to unlink."
+                     + (string.IsNullOrEmpty(seen) ? "" : $"\n\nLast application in front: {seen}");
+        var answer = await _dialogs.ShowInputAsync($"Auto-switch to \"{name}\"", prompt, current);
+        if (answer == null) return; // cancelled
+
+        var apps = AppAutoSwitchRules.ParseList(answer);
+        // One application, one preset: the rules are tried in name order, so a second preset claiming
+        // the same application would simply never load, with nothing on screen to say why.
+        foreach (var other in Presets.Where(p => !string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            var clash = apps.FirstOrDefault(app =>
+                _autoSwitch.AppsFor(other.Name).Any(theirs =>
+                    AppAutoSwitchRules.Normalize(theirs) == AppAutoSwitchRules.Normalize(app)));
+            if (clash == null) continue;
+            await _dialogs.ShowMessageAsync("Auto-switch",
+                $"\"{clash}\" already loads the preset \"{other.Name}\". Unlink it there first.");
+            return;
+        }
+
+        _autoSwitch.SetApps(name, apps);
+        Presets = Arrange(Presets);
+        if (apps.Count > 0 && !AutoSwitchEnabled) AutoSwitchEnabled = true; // linking one is asking for it
+    }
+
     // The preset most recently loaded, by any route; null after "restore default" or before any load.
     private string? _lastLoaded;
 
+    /// <param name="autoSwitch">Per-app switching. Optional: without it (tests, a platform that cannot
+    /// tell which application is focused) the page shows no auto-switch controls.</param>
     public PresetsViewModel(IPresetStore store, ISettingsCoordinator settings, IDeviceData deviceData,
-        IDialogService dialogs, IProfileHotkeys hotkeys, ProfileSwitchService profileSwitch)
+        IDialogService dialogs, IProfileHotkeys hotkeys, ProfileSwitchService profileSwitch,
+        IAppAutoSwitch? autoSwitch = null)
     {
+        _autoSwitch = autoSwitch;
+        _autoSwitchEnabled = autoSwitch?.Enabled ?? false;
         _store = store;
         _settings = settings;
         _deviceData = deviceData;
@@ -74,6 +126,7 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
         var marked = presets.Select(p => p with
         {
             IsLastLoaded = string.Equals(p.Name, _lastLoaded, StringComparison.OrdinalIgnoreCase),
+            AutoSwitchApps = _autoSwitch is null ? "" : AppAutoSwitchRules.FormatDisplay(_autoSwitch.AppsFor(p.Name)),
         });
         return SortByName
             ? marked.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList()
@@ -249,6 +302,7 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
             return;
         }
         _hotkeys.RenameSnapshot(name, newName); // carry the hotkey mapping across (#320)
+        _autoSwitch?.RenamePreset(name, newName); // and the applications it loads for
         // The marker is a name, so it moves with the file; left alone it named nothing, and a later preset given
         // the old name would have been marked as the one loaded (#1060).
         if (string.Equals(_lastLoaded, name, StringComparison.OrdinalIgnoreCase)) _lastLoaded = newName;
@@ -280,6 +334,7 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
             return;
         }
         _hotkeys.ClearHotkey(name); // drop its hotkey mapping (#320)
+        _autoSwitch?.RemovePreset(name); // and its applications, so a later preset of this name starts clean
         await LoadAsync();
     }
 

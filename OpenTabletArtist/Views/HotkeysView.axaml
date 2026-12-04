@@ -24,6 +24,12 @@
         <StackPanel Width="540">
             <TextBlock Classes="Display section" Text="Shortcuts" Margin="2,0,0,12" />
 
+            <!-- Said before the list, not after: on a session where the shortcuts will not always fire,
+                 that is the first thing to know about them. -->
+            <c:Alert Severity="Warning" Margin="0,0,0,14" IsVisible="{Binding HasAvailabilityNote}">
+                <TextBlock Text="{Binding AvailabilityNote}" TextWrapping="Wrap" />
+            </c:Alert>
+
             <!-- ── Tablet actions ─────────────────────────────────────────────────── -->
             <TextBlock Classes="SectionLabel" Text="TABLET ACTIONS" Margin="2,0,0,2" />
             <ItemsControl ItemsSource="{Binding Actions}">
@@ -137,6 +143,21 @@
             <StackPanel Spacing="10">
                 <TextBlock TextWrapping="Wrap"
                            Text="These are global shortcuts: they work whenever OpenTabletArtist is running, even when another application is focused." />
+                <TextBlock TextWrapping="Wrap"
+                           Text="A tablet button can press one. Bind an express key or pen button to the same key combination and the button runs the action." />
+            </StackPanel>
+
+            <!-- The HUD lives here because it is the feedback for these actions and the tablet's own
+                 buttons. Both switches are off or inert until the first is turned on. -->
+            <TextBlock Classes="Display section" Text="On-screen HUD" Margin="0,26,0,12" />
+            <StackPanel Spacing="10">
+                <c:ToggleSetting Label="Show a HUD for tablet actions"
+                                 Description="A small pill at the bottom of the screen names what just happened: express keys or the touch strip switched on or off, pen pressure or tilt toggled, left-handed mode."
+                                 IsChecked="{Binding HudEnabled}" />
+                <c:ToggleSetting Label="Include express key presses"
+                                 Description="Shows the key and what it is bound to each time you press one. Keeps the driver's live report stream on while enabled, which costs a little processor time while you draw."
+                                 IsChecked="{Binding HudExpressKeys}"
+                                 IsEnabled="{Binding HudEnabled}" />
             </StackPanel>
         </StackPanel>
     </WrapPanel>

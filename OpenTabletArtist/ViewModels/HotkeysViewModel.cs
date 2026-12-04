@@ -22,6 +22,7 @@ public partial class HotkeysViewModel : ObservableObject, IDisposable
     private readonly IMonitorCycleHotkey _monitor;
     private readonly IDialogService _dialogs;
     private readonly IDeviceData _device;
+    private readonly ITouchStripCycle? _touchStrip;
 
     [ObservableProperty] private string _monitorHotkeyDisplay = "";
 
@@ -40,15 +41,56 @@ public partial class HotkeysViewModel : ObservableObject, IDisposable
     /// <summary>Directory holding the snapshot files; supplied by the session on data load.</summary>
     public string PresetDirectory { get; private set; } = "";
 
+    /// <param name="touchStrip">The "cycle touch strip mode" shortcut, shared with the tablet page.
+    /// Optional: without it the row is not listed.</param>
+    /// <param name="availability">How well global hotkeys work in this session, for the note on the page.</param>
     public HotkeysViewModel(IProfileHotkeys profiles, IMonitorCycleHotkey monitor,
-        IDialogService dialogs, IDeviceData device)
+        IDialogService dialogs, IDeviceData device, ITouchStripCycle? touchStrip = null,
+        HotkeyAvailability availability = HotkeyAvailability.Available)
     {
         _profiles = profiles;
         _monitor = monitor;
         _dialogs = dialogs;
         _device = device;
+        _touchStrip = touchStrip;
+        AvailabilityNote = AvailabilityText(availability);
+        _hudEnabled = ActionHud.Enabled;
+        _hudExpressKeys = ActionHud.ExpressKeys;
         _device.DataLoaded += OnDataLoaded;
+        if (_touchStrip != null) _touchStrip.Changed += OnTouchStripChanged;
     }
+
+    // The shortcut can be assigned from the tablet page too; this list is rebuilt when it is.
+    private void OnTouchStripChanged() => _ = RefreshAsync();
+
+    /// <summary>What to tell the artist about hotkeys in this session, or empty when they simply work.
+    /// Pure, so each wording is testable.</summary>
+    internal static string AvailabilityText(HotkeyAvailability availability) => availability switch
+    {
+        HotkeyAvailability.Limited =>
+            "This is a Wayland session. Wayland does not let an application take a key system-wide, so "
+            + "these shortcuts fire only while an X11 (XWayland) application has focus. They work everywhere "
+            + "in an X11 session.",
+        HotkeyAvailability.Unavailable =>
+            "Global shortcuts can't be registered on this system, so the ones set here will not fire.",
+        _ => "",
+    };
+
+    /// <summary>A caveat about hotkeys on this system, shown above the list. Empty when there is none.</summary>
+    public string AvailabilityNote { get; }
+
+    public bool HasAvailabilityNote => AvailabilityNote.Length > 0;
+
+    // ── On-screen HUD ────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Show a small pill naming tablet actions as they happen. Off by default.</summary>
+    [ObservableProperty] private bool _hudEnabled;
+
+    /// <summary>Include express-key presses. Only this part keeps the driver's report stream on.</summary>
+    [ObservableProperty] private bool _hudExpressKeys;
+
+    partial void OnHudEnabledChanged(bool value) => ActionHud.Enabled = value;
+    partial void OnHudExpressKeysChanged(bool value) => ActionHud.ExpressKeys = value;
 
     private void OnDataLoaded() => _ = RefreshAsync();
 
@@ -77,6 +119,18 @@ public partial class HotkeysViewModel : ObservableObject, IDisposable
                 () => AssignMonitorHotkeyCommand.ExecuteAsync(null),
                 () => ClearMonitorHotkeyCommand.ExecuteAsync(null)),
         ];
+        if (_touchStrip != null)
+            Actions =
+            [
+                .. Actions,
+                new HotkeyRowViewModel(
+                    "Cycle touch strip mode",
+                    "Steps the active tablet's touch strip to its next mode. Choose the modes, and put this "
+                    + "shortcut on an express key or pen button, on the tablet's Touch Strip tab.",
+                    _touchStrip.Chord?.Display ?? "",
+                    () => _touchStrip.AssignShortcutAsync(),
+                    () => { _touchStrip.ClearShortcut(); return Task.CompletedTask; }),
+            ];
 
         var snapshots = SnapshotFiles();
         var rows = new List<HotkeyRowViewModel>();
@@ -164,12 +218,16 @@ public partial class HotkeysViewModel : ObservableObject, IDisposable
                 break;
             case HotkeySetResult.Invalid:
                 await _dialogs.ShowMessageAsync("Hotkey not usable",
-                    "Use a modifier (Ctrl / Alt / Shift / Win) plus a letter, digit, or F-key.");
+                    $"Use a modifier (Ctrl / Alt / Shift / {HotkeyChord.MetaLabel(HotkeyPlatform.Current)}) plus a letter, digit, or F-key.");
                 break;
         }
     }
 
-    public void Dispose() => _device.DataLoaded -= OnDataLoaded;
+    public void Dispose()
+    {
+        _device.DataLoaded -= OnDataLoaded;
+        if (_touchStrip != null) _touchStrip.Changed -= OnTouchStripChanged;
+    }
 }
 
 /// <summary>

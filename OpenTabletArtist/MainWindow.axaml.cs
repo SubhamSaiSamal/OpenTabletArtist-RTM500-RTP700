@@ -123,6 +123,9 @@ public partial class MainWindow : Window
         Show();
         WindowState = WindowState.Normal;
         Activate();
+        // On macOS the window comes forward within the app, but the app itself stays behind whichever one
+        // is active, so a second launch would appear to do nothing.
+        if (OperatingSystem.IsMacOS()) Services.MacObjC.ActivateApp();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)

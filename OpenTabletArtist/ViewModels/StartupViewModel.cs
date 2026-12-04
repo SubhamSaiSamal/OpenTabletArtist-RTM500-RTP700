@@ -6,7 +6,9 @@ namespace OpenTabletArtist.ViewModels;
 
 /// <summary>
 /// View model for the Startup card (Settings → System): auto-run toggle backed by the per-user
-/// Windows Run registry key or Linux XDG autostart entry (<c>~/.config/autostart/OpenTabletArtist.desktop</c>).
+/// Windows Run registry key, the Linux XDG autostart entry
+/// (<c>~/.config/autostart/OpenTabletArtist.desktop</c>) or a macOS LaunchAgent
+/// (<c>~/Library/LaunchAgents/</c>).
 /// </summary>
 public partial class StartupViewModel : ObservableObject
 {
@@ -17,7 +19,7 @@ public partial class StartupViewModel : ObservableObject
         RefreshFromRegistry();
     }
 
-    /// <summary>Whether the run-at-startup toggle is available (Windows and Linux).</summary>
+    /// <summary>Whether the run-at-startup toggle is available (Windows, Linux and macOS).</summary>
     public bool StartupSupported => StartupService.IsSupported;
 
     /// <summary>Platform-appropriate toggle label.</summary>
@@ -25,7 +27,8 @@ public partial class StartupViewModel : ObservableObject
         ? "Start OpenTabletArtist when Windows starts"
         : "Start OpenTabletArtist at login";
 
-    /// <summary>Launch OpenTabletArtist when signing in (Windows Run key or Linux XDG autostart). (#360)</summary>
+    /// <summary>Launch OpenTabletArtist when signing in (Windows Run key, Linux XDG autostart or macOS
+    /// LaunchAgent). (#360)</summary>
     [ObservableProperty] private bool _startWithWindows;
 
     /// <summary>Shown when the startup entry write fails or the stored path is stale (#382).</summary>
@@ -47,10 +50,16 @@ public partial class StartupViewModel : ObservableObject
         _suppressRegistryWrite = true;
         StartWithWindows = StartupService.IsEnabled;
         _suppressRegistryWrite = false;
-        RegistryMessage = OperatingSystem.IsWindows()
-            ? "Couldn't update startup settings. The registry may be locked by policy."
-            : "Couldn't update Linux autostart settings (~/.config/autostart/OpenTabletArtist.desktop).";
+        RegistryMessage = WriteFailureMessage(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
     }
+
+    /// <summary>What to say when the startup entry could not be written, naming the thing that failed on
+    /// this OS. Pure (the OS is passed in), so each wording is testable.</summary>
+    internal static string WriteFailureMessage(bool isWindows, bool isMacOS) =>
+        isWindows ? "Couldn't update startup settings. The registry may be locked by policy."
+        : isMacOS ? "Couldn't update the login item (~/Library/LaunchAgents/"
+                    + StartupService.MacLaunchAgentLabel + ".plist)."
+        : "Couldn't update Linux autostart settings (~/.config/autostart/OpenTabletArtist.desktop).";
 
     private void RefreshFromRegistry()
     {

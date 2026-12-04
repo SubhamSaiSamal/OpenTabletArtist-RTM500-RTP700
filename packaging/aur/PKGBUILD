@@ -1,0 +1,83 @@
+# Maintainer: somewhat69 <https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700>
+pkgname=opentabletartist-bin
+pkgver=0.86.2
+pkgrel=1
+pkgdesc="Cross-platform OpenTabletDriver UI with Huion RTM-500 & RTP-700 8-step touch strip, presets, and Pen Dynamics"
+arch=('x86_64' 'aarch64')
+url="https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700"
+license=('GPL-3.0-or-later')
+depends=('fontconfig' 'libx11' 'libice' 'libsm' 'libxcursor' 'libxrandr' 'zlib' 'icu')
+optdepends=(
+  'libayatana-appindicator: tray icon support on GNOME Wayland/X11'
+  'wl-clipboard: clipboard copy support in Scribble/Diagnostics under Wayland'
+  'xclip: clipboard copy support in Scribble/Diagnostics under X11'
+)
+provides=('opentabletartist')
+conflicts=('opentabletartist' 'opentabletdriver' 'opentabletdriver-git')
+options=('!strip')
+install=opentabletartist.install
+
+source=(
+  "${pkgname}-icon-${pkgver}.png::https://raw.githubusercontent.com/somewhat69/OpenTabletArtist-RTM500-RTP700/v${pkgver}/OpenTabletArtist/Assets/appicon.png"
+  "${pkgname}-icon-${pkgver}.svg::https://raw.githubusercontent.com/somewhat69/OpenTabletArtist-RTM500-RTP700/v${pkgver}/OpenTabletArtist/Assets/appicon.svg"
+)
+source_x86_64=("OpenTabletArtist-v${pkgver}-linux-x64.tar.gz::https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases/download/v${pkgver}/OpenTabletArtist-v${pkgver}-linux-x64.tar.gz")
+source_aarch64=("OpenTabletArtist-v${pkgver}-linux-arm64.tar.gz::https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases/download/v${pkgver}/OpenTabletArtist-v${pkgver}-linux-arm64.tar.gz")
+
+sha256sums=(
+  'adb9cbcb5f43b1cf2046f2e151aaf6317c989371abaac48ba680b9013ff05642'
+  '67387609b751e295154ce6f703203af66fa8879be3b0e94700cd68c6ca838dfb'
+)
+sha256sums_x86_64=('fad6d9520923512e4bd1bb7da1fbb081188871ef0aa029a49e89428babf50432')
+sha256sums_aarch64=('405efbb16445bdf6437139dcde4980eeef5e7aae3d070aa9798f229e39a329c7')
+
+package() {
+  install -dm755 "${pkgdir}/opt/opentabletartist"
+  cp -a "${srcdir}/OpenTabletArtist/." "${pkgdir}/opt/opentabletartist/"
+  chmod 0755 \
+    "${pkgdir}/opt/opentabletartist/OpenTabletArtist" \
+    "${pkgdir}/opt/opentabletartist/Daemon/OpenTabletDriver.Daemon"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  cat > "${pkgdir}/usr/bin/opentabletartist" <<'EOF'
+#!/bin/sh
+exec /opt/opentabletartist/OpenTabletArtist "$@"
+EOF
+  chmod 0755 "${pkgdir}/usr/bin/opentabletartist"
+
+  install -Dm644 "${srcdir}/${pkgname}-icon-${pkgver}.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/opentabletartist.png"
+  install -Dm644 "${srcdir}/${pkgname}-icon-${pkgver}.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/opentabletartist.svg"
+
+  install -dm755 "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/opentabletartist.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=OpenTabletArtist
+Comment=Tablet configuration and Huion artist driver companion
+Exec=/usr/bin/opentabletartist
+Icon=opentabletartist
+Terminal=false
+Categories=Graphics;Settings;HardwareSettings;
+StartupWMClass=OpenTabletArtist
+EOF
+  chmod 0644 "${pkgdir}/usr/share/applications/opentabletartist.desktop"
+
+  install -dm755 "${pkgdir}/usr/lib/udev/rules.d"
+  sed -E 's/(TAG\+="uaccess", TAG\+="udev-acl")/\1, GROUP="input", MODE="0660"/g' \
+    "${srcdir}/OpenTabletArtist/udev/99-opentabletdriver.rules" \
+    > "${pkgdir}/usr/lib/udev/rules.d/99-opentabletdriver.rules"
+  chmod 0644 "${pkgdir}/usr/lib/udev/rules.d/99-opentabletdriver.rules"
+
+  install -dm755 "${pkgdir}/usr/lib/modules-load.d"
+  printf 'uinput\n' > "${pkgdir}/usr/lib/modules-load.d/opentabletdriver-uinput.conf"
+  chmod 0644 "${pkgdir}/usr/lib/modules-load.d/opentabletdriver-uinput.conf"
+
+  install -dm755 "${pkgdir}/usr/lib/modprobe.d"
+  cat > "${pkgdir}/usr/lib/modprobe.d/99-opentabletdriver-blacklist.conf" <<'EOF'
+# Let OpenTabletDriver claim Huion / UC-Logic tablets directly via hidraw.
+blacklist hid_uclogic
+EOF
+  chmod 0644 "${pkgdir}/usr/lib/modprobe.d/99-opentabletdriver-blacklist.conf"
+}

@@ -1,0 +1,28 @@
+{
+  "version": "0.86.2",
+  "description": "Cross-platform OpenTabletDriver UI with Huion RTM-500 & RTP-700 8-step touch strip support, per-app presets, Pen Dynamics, and Scribble tester.",
+  "homepage": "https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700",
+  "license": "GPL-3.0-or-later",
+  "notes": "Requires the .NET 10 runtime on Windows. Install VMulti from inside Health / Diagnostics if prompted for Windows Ink pressure.",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases/download/v0.86.2/OpenTabletArtist-v0.86.2-win-x64.zip",
+      "hash": "3ddb72ed28e768cda2fcbf112548303bdbecfa2cd492dc98ce65c6ecf0826b3c"
+    }
+  },
+  "bin": "OpenTabletArtist.exe",
+  "shortcuts": [
+    [
+      "OpenTabletArtist.exe",
+      "OpenTabletArtist"
+    ]
+  ],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases/download/v$version/OpenTabletArtist-v$version-win-x64.zip"
+      }
+    }
+  }
+}

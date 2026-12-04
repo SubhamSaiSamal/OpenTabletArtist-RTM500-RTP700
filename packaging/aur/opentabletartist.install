@@ -1,0 +1,15 @@
+post_install() {
+  udevadm control --reload-rules >/dev/null 2>&1 || true
+  udevadm trigger --subsystem-match=hidraw --subsystem-match=usb --subsystem-match=misc >/dev/null 2>&1 || true
+  modprobe uinput >/dev/null 2>&1 || true
+  modprobe -r hid_uclogic >/dev/null 2>&1 || true
+  echo "==> Unplug and replug your tablet (or reboot if hid_uclogic was already loaded)."
+}
+
+post_upgrade() {
+  post_install
+}
+
+post_remove() {
+  udevadm control --reload-rules >/dev/null 2>&1 || true
+}

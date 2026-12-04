@@ -2,9 +2,36 @@
   <img src="docs/assets/banner.jpg" alt="OpenTabletArtist RTM-500 & RTP-700 Banner" width="760" />
 </p>
 
-# OpenTabletArtist (Huion RTM-500 & RTP-700)
+<p align="center">
+  <a href="https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases/latest">
+    <img src="https://img.shields.io/github/v/release/somewhat69/OpenTabletArtist-RTM500-RTP700?label=Release&color=ff69b4" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases">
+    <img src="https://img.shields.io/github/downloads/somewhat69/OpenTabletArtist-RTM500-RTP700/total?label=Downloads" alt="Total Downloads" />
+  </a>
+  <a href="https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/actions/workflows/build.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/somewhat69/OpenTabletArtist-RTM500-RTP700/build.yml?branch=master&label=CI" alt="Build Status" />
+  </a>
+  <a href="https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/discussions">
+    <img src="https://img.shields.io/github/discussions/somewhat69/OpenTabletArtist-RTM500-RTP700?label=Discussions" alt="GitHub Discussions" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/somewhat69/OpenTabletArtist-RTM500-RTP700" alt="GPL-3.0 License" />
+  </a>
+</p>
 
-An alternative desktop experience for [OpenTabletDriver](https://opentabletdriver.net/) (built on .NET 10 + Avalonia), shipping a patched [OpenTabletDriver-RTM500-RTP700](https://github.com/somewhat69/OpenTabletDriver-RTM500-RTP700) daemon, custom Pen Dynamics, per-app presets, and a live pen tester for **Windows** and **Linux (Gentoo / X11 / Wayland)**.
+# OpenTabletArtist (Huion RTM-500 & RTP-700 + All OTD Tablets)
+
+A modern, artist-focused desktop UI for [OpenTabletDriver](https://opentabletdriver.net/) (built on .NET 10 + Avalonia) for **Windows**, **Linux (`.deb`, `.rpm`, Arch, Gentoo, Alpine, Void & NixOS)**, and **macOS (Apple Silicon & Intel)**.
+
+It ships with a patched [OpenTabletDriver-RTM500-RTP700](https://github.com/somewhat69/OpenTabletDriver-RTM500-RTP700) daemon adding full **Huion Inspiroy RTM-500 & RTP-700** 8-step touch strip support and virtual mouse-button fallback, while keeping support for **all 28+ tablet brands built into OpenTabletDriver** (Wacom, Huion, XP-Pen, VEIKK, Gaomon, UGEE, XenceLabs, and more).
+
+### Why OpenTabletArtist?
+
+- **Working Huion RTM-500 & RTP-700 Touch Strip:** Real-time 1–8 strip contact visualizer, per-step thresholds, speed chips (`0.5×`–`3×`), and mouse-click fallback on Linux & Windows — no vendor bloatware required.
+- **Per-App Presets That Stick Across Reboots:** One-click Express Key (`B1–B6`), Pen Button, and Touch Strip preset packs for **Krita**, **Photoshop**, **Clip Studio**, **Blender**, **GIMP**, **Aseprite**, **Figma**, **Premiere / Resolve**, and **Browser / Docs**, persisted per tablet.
+- **Pen Dynamics & Live Scribble Tester:** Interactive Bézier pressure curve & smoothing filter (`OpenTabletArtist.Dynamics`) paired with a live canvas for testing pressure, tilt, azimuth, hover, and report rate.
+- **Cross-Platform Batteries Included:** Self-contained Linux (`.deb`, `.rpm`, `glibc` & `musl` `.tar.gz`, OpenRC-ready `udev` rules) and macOS (`osx-arm64` & `osx-x64` `.app`) bundles require **zero `.NET` install**; Windows bundles offline Windows Ink + SHA-256 verified VMulti + health diagnostics.
 
 ## Downloads
 
@@ -89,6 +116,19 @@ sudo ./udev/install-udev.sh --blacklist-uclogic
 ```
 
 `install-udev.sh` (and the `.deb` / `.rpm` rules) include `GROUP="input", MODE="0660"` alongside `TAG+="uaccess"` so OpenRC systems without `elogind` work out of the box.
+
+### Community Package Recipes (`packaging/`)
+
+Ready-to-use manifests are included in [`packaging/`](packaging/README.md):
+- **Windows (Scoop):** `scoop install https://raw.githubusercontent.com/somewhat69/OpenTabletArtist-RTM500-RTP700/master/packaging/scoop/opentabletartist.json`
+- **Arch Linux (AUR PKGBUILD):** [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD)
+- **Gentoo Linux (Ebuild):** [`packaging/gentoo/`](packaging/gentoo/x11-drivers/opentabletartist-bin/opentabletartist-bin-0.86.2.ebuild)
+- **macOS (Homebrew Cask):** [`packaging/homebrew/opentabletartist.rb`](packaging/homebrew/opentabletartist.rb)
+
+## Community & Tablet Testing
+
+- Questions, preset ideas, or show-and-tell? Join **[GitHub Discussions](https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/discussions)**.
+- Have a **macOS** machine with a **Huion RTM-500 / RTP-700** (or another OTD tablet)? Share your USB test feedback in Discussions or [open an issue](https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/issues).
 
 ## Documentation & Recording
 

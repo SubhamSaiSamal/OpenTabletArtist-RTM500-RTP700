@@ -97,9 +97,20 @@ public partial class BindingEditorViewModel : ObservableObject
     /// <summary>False hides the Scroll tab.</summary>
     public bool AllowScroll { get; }
 
-    public BindingEditorViewModel(AuxBinding initial, string title, BindingEditorOptions? options = null)
+    private readonly Func<string, string?>? _readPreference;
+    private readonly Action<string, string>? _writePreference;
+    private const string ScrollDialogAppPrefKey = "ScrollDialogApp";
+
+    public BindingEditorViewModel(
+        AuxBinding initial,
+        string title,
+        BindingEditorOptions? options = null,
+        Func<string, string?>? readPreference = null,
+        Action<string, string>? writePreference = null)
     {
         Title = title;
+        _readPreference = readPreference;
+        _writePreference = writePreference;
         var resolved = options ?? BindingEditorOptions.Default;
         AllowMouse = resolved.AllowMouse;
         AllowScroll = resolved.AllowScroll;
@@ -145,8 +156,25 @@ public partial class BindingEditorViewModel : ObservableObject
                 break;
         }
         UpdateCombo();
+        _selectedScrollAppKey = ResolveInitialScrollAppKey(initial);
         LoadScrollApp(_selectedScrollAppKey);
         SyncScrollState();
+    }
+
+    private string ResolveInitialScrollAppKey(AuxBinding initial)
+    {
+        var storedKey = _readPreference?.Invoke(ScrollDialogAppPrefKey);
+        var storedApp = !string.IsNullOrEmpty(storedKey) ? AppScrollPresets.FindApp(storedKey) : null;
+
+        if (initial.IsBound)
+        {
+            if (storedApp != null && storedApp.SingleActions.Any(a => AppScrollPresets.Matches(initial, a.Binding)))
+                return storedApp.Key;
+            if (AppScrollPresets.DetectSingleAppKey(initial) is { } detected)
+                return detected;
+        }
+
+        return storedApp?.Key ?? AppScrollPresets.Apps[0].Key;
     }
 
     /// <summary>Save is enabled only when the active tab has a complete selection.</summary>
@@ -223,6 +251,7 @@ public partial class BindingEditorViewModel : ObservableObject
     {
         if (tab == null) return;
         LoadScrollApp(tab.Key);
+        _writePreference?.Invoke(ScrollDialogAppPrefKey, _selectedScrollAppKey);
         SyncScrollState();
     }
 
@@ -230,6 +259,7 @@ public partial class BindingEditorViewModel : ObservableObject
     private void PickScrollAppAction(ScrollAppActionOption? option)
     {
         if (option == null) return;
+        _writePreference?.Invoke(ScrollDialogAppPrefKey, _selectedScrollAppKey);
         var b = option.Action.Binding;
         _syncingScrollState = true;
         if (b.Kind == AuxKind.Scroll)

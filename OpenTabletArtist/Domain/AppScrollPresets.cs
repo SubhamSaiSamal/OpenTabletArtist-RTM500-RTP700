@@ -83,6 +83,18 @@ public static class AppScrollPresets
         return null;
     }
 
+    /// <summary>Finds the first app profile whose single actions contain <paramref name="binding"/>.</summary>
+    public static string? DetectSingleAppKey(AuxBinding binding)
+    {
+        if (!binding.IsBound) return null;
+        foreach (var app in Apps)
+        {
+            if (app.SingleActions.Any(a => Matches(binding, a.Binding)))
+                return app.Key;
+        }
+        return null;
+    }
+
     private static AuxBinding Key(string key, bool ctrl = false, bool shift = false, bool alt = false) =>
         new(AuxKind.Keyboard, new AuxCombo(ctrl, shift, alt, key), AuxKeyBinding.None, AuxKeyBinding.None);
 

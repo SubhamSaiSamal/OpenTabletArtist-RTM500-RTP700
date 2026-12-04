@@ -515,9 +515,18 @@ public class TabletDetailViewModelTests
         Assert.DoesNotContain(vm.RelativeSensitivityPresets, p => p.IsSelected);
     }
 
+    private static (Func<string, string?> Read, Action<string, string> Write) CreateMemoryPrefs()
+    {
+        var store = new Dictionary<string, string>(StringComparer.Ordinal);
+        return (
+            key => store.TryGetValue(key, out var val) ? val : null,
+            (key, value) => store[key] = value);
+    }
+
     [Fact]
     public async Task WheelAppPreset_AppliesBothDirections_AndRemembersSelectedApp()
     {
+        var prefs = CreateMemoryPrefs();
         var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
         settings.Profiles.First().BindingSettings.WheelBindings.Add(new OpenTabletDriver.Desktop.Profiles.WheelBindingSettings
         {
@@ -527,7 +536,9 @@ public class TabletDetailViewModelTests
         });
         var vm = new TabletDetailViewModel(
             settings.Profiles.First(), settings,
-            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
 
         var wheel = Assert.Single(vm.Wheels);
         var kritaTab = wheel.AppTabs.First(t => t.Key == "krita");
@@ -546,6 +557,7 @@ public class TabletDetailViewModelTests
     [Fact]
     public async Task TabletAndPenButtonPresets_ApplyHighlightAndClear()
     {
+        var prefs = CreateMemoryPrefs();
         var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
         var bs = settings.Profiles.First().BindingSettings;
         bs.AuxButtons = new PluginSettingStoreCollection { null!, null!, null!, null! };
@@ -553,7 +565,9 @@ public class TabletDetailViewModelTests
 
         var vm = new TabletDetailViewModel(
             settings.Profiles.First(), settings,
-            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
 
         // 1. Tablet Buttons app tabs + preset packs populate all 4 aux buttons and update selection.
         var krita = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-krita-color");
@@ -670,6 +684,7 @@ public class TabletDetailViewModelTests
     [Fact]
     public async Task TabletButtonPresets_SixKeys_AssignsAllSixButtons_ForHuionRtp700()
     {
+        var prefs = CreateMemoryPrefs();
         var settings = AbsoluteSettingsWith("Huion RTP-700");
         var profile = settings.Profiles.First();
         profile.BindingSettings.AuxButtons = [null!, null!, null!, null!, null!, null!];
@@ -677,7 +692,9 @@ public class TabletDetailViewModelTests
         var vm = new TabletDetailViewModel(
             profile,
             settings,
-            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
 
         Assert.Equal(6, vm.AuxButtons.Count);
         var krita = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-krita-color");
@@ -708,5 +725,131 @@ public class TabletDetailViewModelTests
         Assert.True(scrollMouse.IsSelected);
         Assert.Equal("Back button", vm.AuxButtons[4].Summary);
         Assert.Equal("Forward button", vm.AuxButtons[5].Summary);
+    }
+
+    [Fact]
+    public async Task WheelAppPreset_PersistsExplicitBrowserSelection_AcrossRestart_InsteadOfKrita()
+    {
+        var prefs = CreateMemoryPrefs();
+        var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        settings.Profiles.First().BindingSettings.WheelBindings.Add(new OpenTabletDriver.Desktop.Profiles.WheelBindingSettings
+        {
+            StepSize = 45,
+            ClockwiseActivationThreshold = 45,
+            CounterClockwiseActivationThreshold = 45,
+        });
+
+        TabletDetailViewModel NewVm() => new(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
+
+        var vm = NewVm();
+        var wheel = Assert.Single(vm.Wheels);
+        var browserTab = wheel.AppTabs.First(t => t.Key == "browser");
+        browserTab.PickCommand.Execute(browserTab);
+        // 0.5x vertical scroll (web-pair-smooth) has identical bindings to Krita's krita-pair-scroll;
+        // after reboot the saved explicit app ("browser") must win over top-down DetectAppKey ("krita").
+        var fineScroll = wheel.AppPairPresets.First(p => p.Pair.Id == "web-pair-smooth");
+        await fineScroll.PickCommand.ExecuteAsync(fineScroll);
+
+        var restarted = NewVm();
+        var restartedWheel = Assert.Single(restarted.Wheels);
+        Assert.True(restartedWheel.AppTabs.First(t => t.Key == "browser").IsSelected);
+        Assert.False(restartedWheel.AppTabs.First(t => t.Key == "krita").IsSelected);
+        Assert.True(restartedWheel.AppPairPresets.First(p => p.Pair.Id == "web-pair-smooth").IsSelected);
+
+        // Switching only the tab without applying a preset also survives restart.
+        var figmaTab = restartedWheel.AppTabs.First(t => t.Key == "figma");
+        figmaTab.PickCommand.Execute(figmaTab);
+        var afterTabSwitch = NewVm();
+        Assert.True(Assert.Single(afterTabSwitch.Wheels).AppTabs.First(t => t.Key == "figma").IsSelected);
+    }
+
+    [Fact]
+    public async Task TabletAndPenButtonPresets_PersistExplicitSelections_AcrossRestart()
+    {
+        var prefs = CreateMemoryPrefs();
+        var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        var bs = settings.Profiles.First().BindingSettings;
+        bs.AuxButtons = new PluginSettingStoreCollection { null!, null!, null!, null! };
+        bs.PenButtons = new PluginSettingStoreCollection { null!, null! };
+
+        TabletDetailViewModel NewVm() => new(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
+
+        var vm = NewVm();
+        var genTab = vm.TabletButtonAppTabs.First(t => t.Key == "general");
+        genTab.PickCommand.Execute(genTab);
+        var readerDocs = vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-system");
+        await readerDocs.PickCommand.ExecuteAsync(readerDocs);
+
+        var penPsTab = vm.PenButtonAppTabs.First(t => t.Key == "photoshop");
+        penPsTab.PickCommand.Execute(penPsTab);
+        var psPen = vm.PenButtonPresets.First(p => p.Preset.Id == "pen-ps-erase-picker");
+        await psPen.PickCommand.ExecuteAsync(psPen);
+
+        var restarted = NewVm();
+        Assert.True(restarted.TabletButtonAppTabs.First(t => t.Key == "general").IsSelected);
+        Assert.False(restarted.TabletButtonAppTabs.First(t => t.Key == "krita").IsSelected);
+        Assert.True(restarted.TabletButtonPresets.First(p => p.Preset.Id == "tab-system").IsSelected);
+
+        Assert.True(restarted.PenButtonAppTabs.First(t => t.Key == "photoshop").IsSelected);
+        Assert.False(restarted.PenButtonAppTabs.First(t => t.Key == "krita").IsSelected);
+        Assert.True(restarted.PenButtonPresets.First(p => p.Preset.Id == "pen-ps-erase-picker").IsSelected);
+
+        // Selecting just a tab (without clicking a preset card) also persists across restart.
+        var blenderTab = restarted.TabletButtonAppTabs.First(t => t.Key == "blender");
+        blenderTab.PickCommand.Execute(blenderTab);
+        var aseTab = restarted.PenButtonAppTabs.First(t => t.Key == "aseprite");
+        aseTab.PickCommand.Execute(aseTab);
+
+        var afterTabSwitch = NewVm();
+        Assert.True(afterTabSwitch.TabletButtonAppTabs.First(t => t.Key == "blender").IsSelected);
+        Assert.True(afterTabSwitch.PenButtonAppTabs.First(t => t.Key == "aseprite").IsSelected);
+    }
+
+    [Fact]
+    public void ButtonAndWheelPresets_AutoDetectApp_WhenNoExplicitPreferenceSaved()
+    {
+        var prefs = CreateMemoryPrefs();
+        var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        var bs = settings.Profiles.First().BindingSettings;
+
+        var readerPreset = ButtonPresets.TabletPresets.First(p => p.Id == "tab-system");
+        bs.AuxButtons = new PluginSettingStoreCollection(
+            readerPreset.Buttons.Take(4).Select(b => AuxKeyBinding.MakeBinding(b)!));
+
+        var psPenPreset = ButtonPresets.PenPresets.First(p => p.Id == "pen-ps-erase-picker");
+        bs.PenButtons = new PluginSettingStoreCollection(
+            psPenPreset.Slots.Take(2).Select((slot, i) => ButtonPresets.BuildPenSlotStore(slot, i + 1)!));
+
+        var fastWeb = AppScrollPresets.Apps.First(a => a.Key == "browser")
+            .WheelPairs.First(p => p.Id == "web-pair-fast");
+        bs.WheelBindings.Add(new OpenTabletDriver.Desktop.Profiles.WheelBindingSettings
+        {
+            StepSize = 45,
+            ClockwiseActivationThreshold = 45,
+            CounterClockwiseActivationThreshold = 45,
+            CounterClockwiseRotation = AuxKeyBinding.MakeBinding(fastWeb.Clockwise),
+            ClockwiseRotation = AuxKeyBinding.MakeBinding(fastWeb.CounterClockwise),
+        });
+
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
+
+        Assert.True(vm.TabletButtonAppTabs.First(t => t.Key == "general").IsSelected);
+        Assert.True(vm.TabletButtonPresets.First(p => p.Preset.Id == "tab-system").IsSelected);
+        Assert.True(vm.PenButtonAppTabs.First(t => t.Key == "photoshop").IsSelected);
+        Assert.True(vm.PenButtonPresets.First(p => p.Preset.Id == "pen-ps-erase-picker").IsSelected);
+        Assert.True(Assert.Single(vm.Wheels).AppTabs.First(t => t.Key == "browser").IsSelected);
+        Assert.True(Assert.Single(vm.Wheels).AppPairPresets.First(p => p.Pair.Id == "web-pair-fast").IsSelected);
     }
 }

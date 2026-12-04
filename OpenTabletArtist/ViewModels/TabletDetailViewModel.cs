@@ -119,6 +119,8 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private readonly Func<CalibrationOptions, Task>? _onCalibrate;
     // Navigates to the CONFIGS page — the config-override card's Review button on the ABOUT tab (#467).
     private readonly Action? _openConfigsPage;
+    private readonly Func<string, string?> _readPreference;
+    private readonly Action<string, string> _writePreference;
     // Returns the freshly-reloaded settings together with this tablet's profile from within them, so
     // the VM can keep _settings and _profile coherent (the profile is a reference inside the settings).
     private readonly Func<Task<(Settings? Settings, Profile? Profile)>>? _refreshAction;
@@ -764,7 +766,9 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         Func<Task>? forgetAction = null,
         Func<CalibrationOptions, Task>? onCalibrate = null,
         Func<AuxBinding, string, BindingEditorOptions, Task<AuxBinding?>>? editBinding = null,
-        Action? openConfigsPage = null)
+        Action? openConfigsPage = null,
+        Func<string, string?>? readPreference = null,
+        Action<string, string>? writePreference = null)
     {
         _profile = profile;
         _settings = settings;
@@ -783,6 +787,8 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         _forgetAction = forgetAction;
         _onCalibrate = onCalibrate;
         _openConfigsPage = openConfigsPage;
+        _readPreference = readPreference ?? AppSettings.Get;
+        _writePreference = writePreference ?? AppSettings.Set;
 
         if (penInput != null)
         {
@@ -841,6 +847,8 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             Tablet = "Design Tablet",
             OutputMode = new PluginSettingStore(typeof(OpenTabletDriver.Desktop.Output.AbsoluteMode)),
         };
+        _readPreference = _ => null;
+        _writePreference = (_, _) => { };
         TabletName = "Design Tablet";
         Displays = [];
     }
@@ -1427,7 +1435,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private void LoadAuxEnabledState()
     {
         _suppressAuxEnabledApply = true;
-        AuxButtonsEnabled = AppSettings.Get(AuxEnabledKey) != "false"; // default enabled
+        AuxButtonsEnabled = _readPreference(AuxEnabledKey) != "false"; // default enabled
         _suppressAuxEnabledApply = false;
     }
 
@@ -1437,7 +1445,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     {
         if (!AuxButtonsEnabled)
         {
-            var backup = AppSettings.Get(AuxBackupKey);
+            var backup = _readPreference(AuxBackupKey);
             if (!string.IsNullOrEmpty(backup))
             {
                 try
@@ -1465,17 +1473,71 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
 
     // ── Tablet & Pen Button Default Presets (grouped by app) ────────────────────
 
-    private string _selectedTabletButtonAppKey = ButtonPresets.Apps[0].Key;
-    private string _selectedPenButtonAppKey = ButtonPresets.Apps[0].Key;
+    private string TabletButtonAppKey => $"TabletButtonApp:{_profile.Tablet}";
+    private string PenButtonAppKey => $"PenButtonApp:{_profile.Tablet}";
+
+    private string? _selectedTabletButtonAppKey;
+    private string? _selectedPenButtonAppKey;
+
+    private string ResolveButtonAppKey(string? cachedKey, string preferenceKey, Func<string?> detectFallback)
+    {
+        if (cachedKey != null) return cachedKey;
+        return ButtonPresets.TryFindApp(_readPreference(preferenceKey))?.Key
+            ?? detectFallback()
+            ?? ButtonPresets.Apps[0].Key;
+    }
+
+    private string ResolveTabletButtonAppKey() =>
+        _selectedTabletButtonAppKey ??= ResolveButtonAppKey(
+            _selectedTabletButtonAppKey,
+            TabletButtonAppKey,
+            () => ButtonPresets.DetectTabletAppKey(CurrentAuxBindings()));
+
+    private string ResolvePenButtonAppKey() =>
+        _selectedPenButtonAppKey ??= ResolveButtonAppKey(
+            _selectedPenButtonAppKey,
+            PenButtonAppKey,
+            () => ButtonPresets.DetectPenAppKey(_profile.BindingSettings.PenButtons.ToList()));
+
+    private List<AuxBinding?> CurrentAuxBindings() =>
+        AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
+
+    private string SelectButtonApp(string appKey, ref string? cachedKey, string preferenceKey,
+        IReadOnlyList<ButtonAppTabOption>? tabs)
+    {
+        var resolved = ButtonPresets.FindApp(appKey).Key;
+        cachedKey = resolved;
+        _writePreference(preferenceKey, resolved);
+        if (tabs != null)
+        {
+            foreach (var item in tabs)
+                item.IsSelected = string.Equals(item.Key, resolved, StringComparison.OrdinalIgnoreCase);
+        }
+        return resolved;
+    }
+
+    private void SetSelectedTabletButtonApp(string appKey)
+    {
+        var resolved = SelectButtonApp(appKey, ref _selectedTabletButtonAppKey, TabletButtonAppKey, _tabletButtonAppTabs);
+        _tabletButtonPresets = BuildTabletButtonPresets(resolved);
+        OnPropertyChanged(nameof(TabletButtonPresets));
+    }
+
+    private void SetSelectedPenButtonApp(string appKey)
+    {
+        var resolved = SelectButtonApp(appKey, ref _selectedPenButtonAppKey, PenButtonAppKey, _penButtonAppTabs);
+        _penButtonPresets = BuildPenButtonPresets(resolved, _profile.BindingSettings.PenButtons.ToList());
+        OnPropertyChanged(nameof(PenButtonPresets));
+    }
 
     private IReadOnlyList<ButtonAppTabOption>? _tabletButtonAppTabs;
     public IReadOnlyList<ButtonAppTabOption> TabletButtonAppTabs =>
-        _tabletButtonAppTabs ??= BuildButtonAppTabs(_selectedTabletButtonAppKey, SelectTabletButtonAppCommand);
+        _tabletButtonAppTabs ??= BuildButtonAppTabs(ResolveTabletButtonAppKey(), SelectTabletButtonAppCommand);
 
     private int _tabletPresetButtonCount = -1;
     private IReadOnlyList<TabletButtonPresetOption>? _tabletButtonPresets;
     public IReadOnlyList<TabletButtonPresetOption> TabletButtonPresets =>
-        _tabletButtonPresets ??= BuildTabletButtonPresets(_selectedTabletButtonAppKey);
+        _tabletButtonPresets ??= BuildTabletButtonPresets(ResolveTabletButtonAppKey());
 
     private IReadOnlyList<TabletButtonPresetOption> BuildTabletButtonPresets(string appKey)
     {
@@ -1485,7 +1547,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
             .Where(p => string.Equals(p.AppKey, appKey, StringComparison.OrdinalIgnoreCase))
             .Select(p => new TabletButtonPresetOption(p, ApplyTabletButtonPresetCommand, buttonCount))
             .ToList();
-        var current = AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
+        var current = CurrentAuxBindings();
         foreach (var item in list)
             item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(current, item.Preset);
         return list;
@@ -1495,17 +1557,14 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private void SelectTabletButtonApp(ButtonAppTabOption? tab)
     {
         if (tab == null) return;
-        _selectedTabletButtonAppKey = ButtonPresets.FindApp(tab.Key).Key;
-        foreach (var item in TabletButtonAppTabs)
-            item.IsSelected = string.Equals(item.Key, _selectedTabletButtonAppKey, StringComparison.OrdinalIgnoreCase);
-        _tabletButtonPresets = BuildTabletButtonPresets(_selectedTabletButtonAppKey);
-        OnPropertyChanged(nameof(TabletButtonPresets));
+        SetSelectedTabletButtonApp(tab.Key);
     }
 
     [RelayCommand]
     private async Task ApplyTabletButtonPreset(TabletButtonPresetOption? option)
     {
         if (option == null || !AuxButtonsEnabled) return;
+        SetSelectedTabletButtonApp(option.Preset.AppKey);
         await ApplySettingsChange(p =>
         {
             var aux = p.BindingSettings.AuxButtons;
@@ -1532,23 +1591,23 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         if (_tabletButtonPresets == null) return;
         if (AuxButtons.Count != _tabletPresetButtonCount)
         {
-            _tabletButtonPresets = BuildTabletButtonPresets(_selectedTabletButtonAppKey);
+            _tabletButtonPresets = BuildTabletButtonPresets(ResolveTabletButtonAppKey());
             OnPropertyChanged(nameof(TabletButtonPresets));
             return;
         }
-        var current = AuxButtons.Select(b => b.IsOtherBinding ? (AuxBinding?)null : b.Applied).ToList();
+        var current = CurrentAuxBindings();
         foreach (var item in _tabletButtonPresets)
             item.IsSelected = AuxButtonsEnabled && ButtonPresets.MatchesTabletPreset(current, item.Preset);
     }
 
     private IReadOnlyList<ButtonAppTabOption>? _penButtonAppTabs;
     public IReadOnlyList<ButtonAppTabOption> PenButtonAppTabs =>
-        _penButtonAppTabs ??= BuildButtonAppTabs(_selectedPenButtonAppKey, SelectPenButtonAppCommand);
+        _penButtonAppTabs ??= BuildButtonAppTabs(ResolvePenButtonAppKey(), SelectPenButtonAppCommand);
 
     private int _penPresetButtonCount = -1;
     private IReadOnlyList<PenButtonPresetOption>? _penButtonPresets;
     public IReadOnlyList<PenButtonPresetOption> PenButtonPresets =>
-        _penButtonPresets ??= BuildPenButtonPresets(_selectedPenButtonAppKey, _profile.BindingSettings.PenButtons.ToList());
+        _penButtonPresets ??= BuildPenButtonPresets(ResolvePenButtonAppKey(), _profile.BindingSettings.PenButtons.ToList());
 
     private IReadOnlyList<PenButtonPresetOption> BuildPenButtonPresets(string appKey, IReadOnlyList<PluginSettingStore?> stores)
     {
@@ -1567,17 +1626,14 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private void SelectPenButtonApp(ButtonAppTabOption? tab)
     {
         if (tab == null) return;
-        _selectedPenButtonAppKey = ButtonPresets.FindApp(tab.Key).Key;
-        foreach (var item in PenButtonAppTabs)
-            item.IsSelected = string.Equals(item.Key, _selectedPenButtonAppKey, StringComparison.OrdinalIgnoreCase);
-        _penButtonPresets = BuildPenButtonPresets(_selectedPenButtonAppKey, _profile.BindingSettings.PenButtons.ToList());
-        OnPropertyChanged(nameof(PenButtonPresets));
+        SetSelectedPenButtonApp(tab.Key);
     }
 
     [RelayCommand]
     private async Task ApplyPenButtonPreset(PenButtonPresetOption? option)
     {
         if (option == null || _applyAction == null) return;
+        SetSelectedPenButtonApp(option.Preset.AppKey);
         await ApplySettingsChange(p =>
         {
             var pen = p.BindingSettings.PenButtons;
@@ -1593,7 +1649,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         var stores = current ?? _profile.BindingSettings.PenButtons.ToList();
         if (stores.Count != _penPresetButtonCount)
         {
-            _penButtonPresets = BuildPenButtonPresets(_selectedPenButtonAppKey, stores);
+            _penButtonPresets = BuildPenButtonPresets(ResolvePenButtonAppKey(), stores);
             OnPropertyChanged(nameof(PenButtonPresets));
             return;
         }
@@ -1614,6 +1670,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     // PluginSettingStore, exactly what AuxKeyBinding.Read/MakeBinding handle.
     private string WheelEnabledKey => $"WheelEnabled:{_profile.Tablet}";
     private string WheelBackupKey => $"WheelBackup:{_profile.Tablet}";
+    private string WheelAppKey(int wheelIndex) => $"WheelApp:{_profile.Tablet}:{wheelIndex}";
 
     [ObservableProperty] private List<WheelEditor> _wheels = new();
     public bool HasWheels => Wheels.Count > 0;
@@ -1634,7 +1691,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private void LoadWheelEnabledState()
     {
         _suppressWheelEnabledApply = true;
-        WheelEnabled = AppSettings.Get(WheelEnabledKey) != "false";
+        WheelEnabled = _readPreference(WheelEnabledKey) != "false";
         _suppressWheelEnabledApply = false;
     }
 
@@ -1644,7 +1701,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     {
         if (!WheelEnabled)
         {
-            var backup = AppSettings.Get(WheelBackupKey);
+            var backup = _readPreference(WheelBackupKey);
             if (!string.IsNullOrEmpty(backup))
             {
                 try
@@ -1684,6 +1741,17 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
                 buttons.Add(MakeWheelRow(wi, label, ws.WheelButtons[b], canEdit,
                     (_, bind) => ApplyWheelButtonAsync(wi, bi, bind)));
             }
+            var savedApp = _selectedWheelAppKeys.TryGetValue(wi, out var cachedApp)
+                ? cachedApp
+                : _readPreference(WheelAppKey(wi));
+            if (!string.IsNullOrWhiteSpace(savedApp))
+            {
+                savedApp = AppScrollPresets.Apps
+                    .FirstOrDefault(a => string.Equals(a.Key, savedApp, StringComparison.OrdinalIgnoreCase))
+                    ?.Key;
+                if (savedApp != null)
+                    _selectedWheelAppKeys[wi] = savedApp;
+            }
             list.Add(new WheelEditor(
                 wheelIndex: wi,
                 title: multi ? $"Touch Strip {w + 1}" : "Touch Strip",
@@ -1694,8 +1762,12 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
                 stepSizeDegrees: ws.StepSize,
                 applyThreshold: canEdit ? ApplyWheelThresholdAsync : null,
                 applyPair: canEdit ? ApplyWheelPairAsync : null,
-                initialAppKey: _selectedWheelAppKeys.TryGetValue(wi, out var savedApp) ? savedApp : null,
-                onAppSelected: (idx, key) => _selectedWheelAppKeys[idx] = key));
+                initialAppKey: savedApp,
+                onAppSelected: (idx, key) =>
+                {
+                    _selectedWheelAppKeys[idx] = key;
+                    _writePreference(WheelAppKey(idx), key);
+                }));
         }
         Wheels = list;
     }
@@ -1801,17 +1873,17 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private async Task SetWheelEnabledAsync(bool enabled)
     {
         if (_applyAction == null) return;
-        AppSettings.Set(WheelEnabledKey, enabled ? "true" : "false");
+        _writePreference(WheelEnabledKey, enabled ? "true" : "false");
         if (!enabled)
         {
             // Suspend: stash the current bindings, then clear them so the wheel does nothing.
-            AppSettings.Set(WheelBackupKey, JsonConvert.SerializeObject(_profile.BindingSettings.WheelBindings));
+            _writePreference(WheelBackupKey, JsonConvert.SerializeObject(_profile.BindingSettings.WheelBindings));
             await ApplySettingsChange(ClearWheels);
         }
         else
         {
             // Resume: restore the stashed rotation/button bindings (if any), then drop the stash.
-            var backup = AppSettings.Get(WheelBackupKey);
+            var backup = _readPreference(WheelBackupKey);
             await ApplySettingsChange(p =>
             {
                 if (string.IsNullOrEmpty(backup)) return;
@@ -1831,7 +1903,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
                 }
                 catch { /* corrupt stash — leave the (cleared) profile as-is */ }
             });
-            AppSettings.Set(WheelBackupKey, "");
+            _writePreference(WheelBackupKey, "");
         }
     }
 
@@ -1881,17 +1953,17 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     private async Task SetAuxButtonsEnabledAsync(bool enabled)
     {
         if (_applyAction == null) return;
-        AppSettings.Set(AuxEnabledKey, enabled ? "true" : "false");
+        _writePreference(AuxEnabledKey, enabled ? "true" : "false");
         if (!enabled)
         {
             // Suspend: stash the current bindings, then write empty ones so the buttons do nothing.
-            AppSettings.Set(AuxBackupKey, JsonConvert.SerializeObject(_profile.BindingSettings.AuxButtons));
+            _writePreference(AuxBackupKey, JsonConvert.SerializeObject(_profile.BindingSettings.AuxButtons));
             await ApplySettingsChange(ClearAux);
         }
         else
         {
             // Resume: restore the stash (if any), then drop it.
-            var backup = AppSettings.Get(AuxBackupKey);
+            var backup = _readPreference(AuxBackupKey);
             await ApplySettingsChange(p =>
             {
                 if (string.IsNullOrEmpty(backup)) return;
@@ -1906,7 +1978,7 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
                 }
                 catch { /* corrupt stash — leave the (empty) profile as-is */ }
             });
-            AppSettings.Set(AuxBackupKey, "");
+            _writePreference(AuxBackupKey, "");
         }
     }
 

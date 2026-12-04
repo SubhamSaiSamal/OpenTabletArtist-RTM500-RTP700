@@ -78,8 +78,11 @@ public static class ButtonPresets
         new("general", "General"),
     ];
 
+    public static ButtonPresetApp? TryFindApp(string? key) =>
+        Apps.FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+
     public static ButtonPresetApp FindApp(string? key) =>
-        Apps.FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase)) ?? Apps[0];
+        TryFindApp(key) ?? Apps[0];
 
     public static IReadOnlyList<TabletButtonPreset> TabletPresets { get; } =
     [
@@ -375,10 +378,16 @@ public static class ButtonPresets
         return true;
     }
 
+    public static string? DetectTabletAppKey(IReadOnlyList<AuxBinding?> current) =>
+        TabletPresets.FirstOrDefault(p => MatchesTabletPreset(current, p))?.AppKey;
+
     public static PluginSettingStore? BuildPenSlotStore(PenPresetSlot slot, int buttonIndex) =>
         slot.UseDefaultAction
             ? PenButtonBinding.MakeDefault(buttonIndex)
             : AuxKeyBinding.MakeBinding(slot.Shortcut!);
+
+    public static string? DetectPenAppKey(IReadOnlyList<PluginSettingStore?> stores) =>
+        PenPresets.FirstOrDefault(p => MatchesPenPreset(stores, p))?.AppKey;
 
     public static bool MatchesPenPreset(IReadOnlyList<PluginSettingStore?> stores, PenButtonPreset preset)
     {

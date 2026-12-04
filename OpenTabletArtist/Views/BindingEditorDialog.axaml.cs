@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using OpenTabletArtist.Domain;
 using OpenTabletArtist.Services;
+using OpenTabletArtist.Services;
 using OpenTabletArtist.ViewModels;
 
 namespace OpenTabletArtist.Views;
@@ -77,7 +78,7 @@ public partial class BindingEditorDialog : Window
     public static async Task<AuxBinding?> ShowAsync(Window owner, AuxBinding initial, string title,
         BindingEditorOptions? options = null)
     {
-        var vm = new BindingEditorViewModel(initial, title, options);
+        var vm = new BindingEditorViewModel(initial, title, options, AppSettings.Get, AppSettings.Set);
         var dialog = new BindingEditorDialog(vm);
         await dialog.ShowDialog(owner);
         return await dialog._resultTcs.Task;

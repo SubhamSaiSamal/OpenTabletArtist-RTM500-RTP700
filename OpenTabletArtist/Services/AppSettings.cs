@@ -17,6 +17,7 @@ public static class AppSettings
     private static readonly string SettingsPath =
         Path.Combine(AppPaths.LocalAppData, "settings.json");
 
+    private static readonly object Gate = new();
     private static JObject? _cache;
 
     /// <summary>How the settings file loaded on startup (#21). <see cref="SettingsLoadStatus.Ok"/> normally;
@@ -40,14 +41,18 @@ public static class AppSettings
 
     public static string? Get(string key)
     {
-        return Load()[key]?.ToString();
+        lock (Gate)
+            return Load()[key]?.ToString();
     }
 
     public static void Set(string key, string value)
     {
-        var obj = Load();
-        obj[key] = value;
-        Persist(obj);
+        lock (Gate)
+        {
+            var obj = Load();
+            obj[key] = value;
+            Persist(obj);
+        }
     }
 
     /// <summary>
@@ -58,17 +63,23 @@ public static class AppSettings
     public static bool SetMany(IReadOnlyDictionary<string, string> values)
     {
         if (values.Count == 0) return true;
-        var obj = Load();
-        foreach (var (key, value) in values)
-            obj[key] = value;
-        return Persist(obj);
+        lock (Gate)
+        {
+            var obj = Load();
+            foreach (var (key, value) in values)
+                obj[key] = value;
+            return Persist(obj);
+        }
     }
 
     /// <summary>Removes a key (no-op if absent). Used to clear a snapshot's hotkey mapping (#320).</summary>
     public static void Remove(string key)
     {
-        var obj = Load();
-        if (obj.Remove(key)) Persist(obj);
+        lock (Gate)
+        {
+            var obj = Load();
+            if (obj.Remove(key)) Persist(obj);
+        }
     }
 
     /// <summary>
@@ -79,11 +90,14 @@ public static class AppSettings
     /// </summary>
     public static IReadOnlyList<string> Keys(string prefix)
     {
-        var keys = new List<string>();
-        foreach (var p in Load().Properties())
-            if (p.Name.StartsWith(prefix, StringComparison.Ordinal))
-                keys.Add(p.Name);
-        return keys;
+        lock (Gate)
+        {
+            var keys = new List<string>();
+            foreach (var p in Load().Properties())
+                if (p.Name.StartsWith(prefix, StringComparison.Ordinal))
+                    keys.Add(p.Name);
+            return keys;
+        }
     }
 
     /// <summary>

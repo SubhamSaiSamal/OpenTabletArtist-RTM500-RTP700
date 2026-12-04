@@ -35,7 +35,7 @@
         </ItemsControl>
 
         <StackPanel Margin="0,10,0,0" Spacing="5" IsVisible="{Binding CanEditPenButtonPresets}">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                 <TextBlock Grid.Column="0" Text="QUICK PRESETS" Classes="SectionLabel" VerticalAlignment="Center" />
                 <ItemsControl Grid.Column="1" ItemsSource="{Binding PenButtonAppTabs}">
                     <ItemsControl.ItemsPanel>
@@ -53,6 +53,20 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top"
+                            IsVisible="{Binding CanSwapPenButtons}">
+                    <Button Content="Swap B1 ↔ B2"
+                            Command="{Binding SwapPenButtons1And2Command}"
+                            Theme="{StaticResource GhostButton}" Padding="8,3"
+                            FontSize="{DynamicResource TypeCaptionSize}"
+                            ToolTip.Tip="Swap Button 1 and Button 2 bindings." />
+                    <Button Content="Swap B2 ↔ B3"
+                            Command="{Binding SwapPenButtons2And3Command}"
+                            IsVisible="{Binding CanSwapPenButtons2And3}"
+                            Theme="{StaticResource GhostButton}" Padding="8,3"
+                            FontSize="{DynamicResource TypeCaptionSize}"
+                            ToolTip.Tip="Swap Button 2 and Button 3 bindings." />
+                </StackPanel>
             </Grid>
             <ItemsControl ItemsSource="{Binding PenButtonPresets}">
                 <ItemsControl.ItemsPanel>

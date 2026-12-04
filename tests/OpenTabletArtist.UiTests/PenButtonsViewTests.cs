@@ -266,4 +266,28 @@ public class PenButtonsViewTests
         errors.AssertNone($"{nameof(PenButtonsView)} at {width}");
         window.Close();
     }
+
+    [AvaloniaFact]
+    public void SwapButtons_VisibilityFollowsButtonCount_AndSwapsOnClick()
+    {
+        var (w1, v1) = Show(Vm(PenButtonBinding.MakeDefault(1)), 1280);
+        Assert.False(v1.GetVisualDescendants().OfType<Button>()
+            .First(b => (b.Content as string) == "Swap B1 ↔ B2").IsEffectivelyVisible);
+        w1.Close();
+
+        var b1 = AuxKeyBinding.MakeBinding(new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, "E"), AuxKeyBinding.None, AuxKeyBinding.None));
+        var (w2, v2) = Show(Vm(b1, PenButtonBinding.MakeDefault(2)), 1280);
+        var swap12 = v2.GetVisualDescendants().OfType<Button>()
+            .First(b => (b.Content as string) == "Swap B1 ↔ B2");
+        var swap23 = v2.GetVisualDescendants().OfType<Button>()
+            .First(b => (b.Content as string) == "Swap B2 ↔ B3");
+        Assert.True(swap12.IsEffectivelyVisible);
+        Assert.False(swap23.IsEffectivelyVisible);
+
+        PenButtonCardTests.Click(w2, swap12);
+        var cards = Cards(v2);
+        Assert.Equal(new[] { "Default action" }, PenButtonCardTests.Lit(cards[0]));
+        Assert.Equal(new[] { "Keyboard shortcut" }, PenButtonCardTests.Lit(cards[1]));
+        w2.Close();
+    }
 }

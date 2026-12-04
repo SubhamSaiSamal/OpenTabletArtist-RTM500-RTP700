@@ -852,4 +852,85 @@ public class TabletDetailViewModelTests
         Assert.True(Assert.Single(vm.Wheels).AppTabs.First(t => t.Key == "browser").IsSelected);
         Assert.True(Assert.Single(vm.Wheels).AppPairPresets.First(p => p.Pair.Id == "web-pair-fast").IsSelected);
     }
+
+    [Fact]
+    public async Task SwapPenButtons_SwapsShortcutsDefaultsAndDisabledCleanly()
+    {
+        var prefs = CreateMemoryPrefs();
+        var settings = SettingsWithMode("Huion RTM-500", "VoiDPlugins.OutputMode.WinInkRelativeMode");
+        var bs = settings.Profiles.First().BindingSettings;
+        bs.PenButtons = new PluginSettingStoreCollection
+        {
+            AuxKeyBinding.MakeBinding(new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, "E"), AuxKeyBinding.None, AuxKeyBinding.None))!,
+            AuxKeyBinding.MakeBinding(new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, true, false, "I"), AuxKeyBinding.None, AuxKeyBinding.None))!,
+        };
+
+        var vm = new TabletDetailViewModel(
+            settings.Profiles.First(), settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
+
+        Assert.True(vm.CanSwapPenButtons);
+        Assert.False(vm.CanSwapPenButtons2And3);
+
+        // Shortcut <-> Shortcut
+        await vm.SwapPenButtons1And2Command.ExecuteAsync(null);
+        Assert.Equal("Shift + I", vm.PenButtonRows[0].Summary);
+        Assert.Equal("E", vm.PenButtonRows[1].Summary);
+
+        // Default action <-> Shortcut rewrites Adaptive Binding slot so Default action lights on destination slot.
+        await vm.PenButtonRows[0].UseDefaultActionCommand.ExecuteAsync(null);
+        Assert.True(vm.PenButtonRows[0].IsDefaultAction);
+        await vm.SwapPenButtons1And2Command.ExecuteAsync(null);
+        Assert.Equal("E", vm.PenButtonRows[0].Summary);
+        Assert.True(vm.PenButtonRows[0].IsShortcut);
+        Assert.True(vm.PenButtonRows[1].IsDefaultAction);
+        Assert.Equal(PenSwitchBindingMode.Auto,
+            PenSwitchBinding.DetectMode(bs.PenButtons[1], PenSwitchKind.PenButton, 2));
+
+        // Disabled <-> Default action
+        await vm.PenButtonRows[0].DisableCommand.ExecuteAsync(null);
+        Assert.True(vm.PenButtonRows[0].IsDisabled);
+        await vm.SwapPenButtons1And2Command.ExecuteAsync(null);
+        Assert.True(vm.PenButtonRows[0].IsDefaultAction);
+        Assert.True(vm.PenButtonRows[1].IsDisabled);
+        Assert.Equal(PenSwitchBindingMode.Auto,
+            PenSwitchBinding.DetectMode(bs.PenButtons[0], PenSwitchKind.PenButton, 1));
+
+        // 3-button pen exposes Swap B2 <-> B3 cleanly
+        var threeSettings = SettingsWithMode("Pro Tablet", "VoiDPlugins.OutputMode.WinInkAbsoluteMode");
+        threeSettings.Profiles.First().BindingSettings.PenButtons = new PluginSettingStoreCollection
+        {
+            PenButtonBinding.MakeDefault(1),
+            AuxKeyBinding.MakeBinding(new AuxBinding(AuxKind.Keyboard, new AuxCombo(false, false, false, "B"), AuxKeyBinding.None, AuxKeyBinding.None))!,
+            PenButtonBinding.MakeDefault(3),
+        };
+        var vm3 = new TabletDetailViewModel(
+            threeSettings.Profiles.First(), threeSettings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
+        Assert.True(vm3.CanSwapPenButtons);
+        Assert.True(vm3.CanSwapPenButtons2And3);
+        await vm3.SwapPenButtons2And3Command.ExecuteAsync(null);
+        Assert.True(vm3.PenButtonRows[1].IsDefaultAction);
+        Assert.Equal("B", vm3.PenButtonRows[2].Summary);
+
+        // 1-button pen hides swap controls and safely no-ops
+        var oneSettings = SettingsWithMode("Single Pen", "VoiDPlugins.OutputMode.WinInkAbsoluteMode");
+        oneSettings.Profiles.First().BindingSettings.PenButtons = new PluginSettingStoreCollection
+        {
+            PenButtonBinding.MakeDefault(1),
+        };
+        var vm1 = new TabletDetailViewModel(
+            oneSettings.Profiles.First(), oneSettings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live),
+            readPreference: prefs.Read,
+            writePreference: prefs.Write);
+        Assert.False(vm1.CanSwapPenButtons);
+        Assert.False(vm1.CanSwapPenButtons2And3);
+        await vm1.SwapPenButtons1And2Command.ExecuteAsync(null);
+        Assert.True(vm1.PenButtonRows[0].IsDefaultAction);
+    }
 }

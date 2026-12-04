@@ -54,15 +54,6 @@ public partial class App : Application
                     return window;
                 });
                 Dialogs.SetMainWindowFallback(() => getOrCreateWindow());
-
-                void TrimOnceAfterInitialLoad()
-                {
-                    vm.DeviceData.DataLoaded -= TrimOnceAfterInitialLoad;
-                    if (peekWindow() is null)
-                        Dispatcher.UIThread.Post(MemoryOptimizer.TrimBackgroundMemory, DispatcherPriority.ContextIdle);
-                }
-                vm.DeviceData.DataLoaded += TrimOnceAfterInitialLoad;
-                detachTrim = () => vm.DeviceData.DataLoaded -= TrimOnceAfterInitialLoad;
             }
             else
             {
@@ -74,6 +65,18 @@ public partial class App : Application
                     Program.LaunchInBackground);
                 getOrCreateWindow = () => window;
                 peekWindow = () => window;
+            }
+
+            if (Program.LaunchInBackground)
+            {
+                void TrimOnceAfterInitialLoad()
+                {
+                    vm.DeviceData.DataLoaded -= TrimOnceAfterInitialLoad;
+                    if (peekWindow() is not { IsVisible: true })
+                        Dispatcher.UIThread.Post(MemoryOptimizer.TrimBackgroundMemory, DispatcherPriority.ContextIdle);
+                }
+                vm.DeviceData.DataLoaded += TrimOnceAfterInitialLoad;
+                detachTrim = () => vm.DeviceData.DataLoaded -= TrimOnceAfterInitialLoad;
             }
 
             _tray = new AppTray(desktop, getOrCreateWindow, peekWindow, vm.Connection, vm.DeviceData,

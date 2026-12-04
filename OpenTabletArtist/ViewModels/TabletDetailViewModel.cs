@@ -1420,6 +1420,38 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
         });
     }
 
+    [RelayCommand]
+    private Task SwapPenButtons1And2() => SwapPenButtonSlotsAsync(1, 2);
+
+    [RelayCommand]
+    private Task SwapPenButtons2And3() => SwapPenButtonSlotsAsync(2, 3);
+
+    private async Task SwapPenButtonSlotsAsync(int firstButton, int secondButton)
+    {
+        if (_applyAction == null) return;
+        await ApplySettingsChange(p =>
+        {
+            var pen = p.BindingSettings.PenButtons;
+            int i = firstButton - 1;
+            int j = secondButton - 1;
+            if (i < 0 || j < 0 || i >= pen.Count || j >= pen.Count || i == j) return;
+            var firstStore = pen[i];
+            var secondStore = pen[j];
+            pen[i] = RemapPenSlotStoreForSwap(secondStore, secondButton, firstButton)!;
+            pen[j] = RemapPenSlotStoreForSwap(firstStore, firstButton, secondButton)!;
+        });
+    }
+
+    internal static PluginSettingStore? RemapPenSlotStoreForSwap(PluginSettingStore? store, int fromButton, int toButton)
+    {
+        if (store == null) return null;
+        // Adaptive Binding encodes the slot number ("Pen Button 1" vs "Pen Button 2"), so moving a
+        // Default action must rewrite it for the destination slot rather than leaving an orphaned label.
+        return PenSwitchBinding.DetectMode(store, PenSwitchKind.PenButton, fromButton) == PenSwitchBindingMode.Auto
+            ? PenButtonBinding.MakeDefault(toButton)
+            : store;
+    }
+
     // ── ExpressKeys (auxiliary buttons): key bindings, enable-all toggle, clear-all ──────────────
     private string AuxEnabledKey => $"AuxEnabled:{_profile.Tablet}";
     private string AuxBackupKey => $"AuxBackup:{_profile.Tablet}";
@@ -2060,7 +2092,10 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
 
     /// <summary>The pen's barrel buttons in order, button 1 first (nearest the tip). The buttons tab lays out one
     /// card per entry, so it works for a pen with one, two or three buttons alike.</summary>
-    [ObservableProperty] private IReadOnlyList<PenButtonRowViewModel> _penButtonRows = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSwapPenButtons))]
+    [NotifyPropertyChangedFor(nameof(CanSwapPenButtons2And3))]
+    private IReadOnlyList<PenButtonRowViewModel> _penButtonRows = [];
 
     /// <summary>The numbers of the buttons that share one action (the Barrel Switch under Windows Ink), for the pen
     /// picture to draw them in a matching colour (#1045). Empty when no two buttons do the same thing.</summary>
@@ -2070,6 +2105,8 @@ public partial class TabletDetailViewModel : ObservableObject, IDisposable
     /// pens with none don't show an empty tab.</summary>
     public bool HasPenButtons => PenButton1Row != null;
     public bool CanEditPenButtonPresets => _applyAction != null && HasPenButtons;
+    public bool CanSwapPenButtons => _applyAction != null && PenButtonRows.Count >= 2;
+    public bool CanSwapPenButtons2And3 => _applyAction != null && PenButtonRows.Count >= 3;
 
     [ObservableProperty] private string _auxButtonCount = "0";
     [ObservableProperty] private bool _noAuxButtons;

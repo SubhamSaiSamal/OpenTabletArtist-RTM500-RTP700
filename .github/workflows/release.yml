@@ -486,6 +486,15 @@ jobs:
           if ($summary) { Write-Host "Using hand-written summary: docs/release-notes/$tag.md" }
           else { Write-Host "No docs/release-notes/$tag.md - publishing the commit list alone" }
 
+          $platformPath = Join-Path $env:GITHUB_WORKSPACE 'docs/PLATFORM-SUPPORT.md'
+          $platformNotes = if (Test-Path $platformPath) { (Get-Content $platformPath -Raw).Trim() } else { $null }
+          $hasPlatformSection = $summary -and ($summary -match 'Platform Feature Comparison')
+
+          $introParts = @()
+          if ($summary) { $introParts += $summary }
+          if ($platformNotes -and -not $hasPlatformSection) { $introParts += $platformNotes }
+          $intro = if ($introParts.Count -gt 0) { $introParts -join "`n`n" } else { $null }
+
           if ($prevFound) {
             $skip = '^chore: (bump version|release v)'
             $subjects = foreach ($h in (git log --no-merges --format='%H' "$prev..$tag")) {
@@ -500,12 +509,12 @@ jobs:
               # is where it belongs and where it stays readable.
               $detail = "<details>`n<summary>All changes ($($subjects.Count) commits)</summary>`n`n" +
                         ($subjects -join "`n") + "`n`n</details>"
-              $body = if ($summary) { "$summary`n`n$detail$footer" }
+              $body = if ($intro) { "$intro`n`n$detail$footer" }
                       else { "## What's changed`n`n$detail$footer" }
               # Subjects are ~80 characters each, so this needs about 1,500 commits to trip. Kept
               # because the thing it guards against - a 422 after the zip is built - already happened.
               if ($body.Length -gt $limit) {
-                $head = if ($summary) { "$summary`n`n" } else { "" }
+                $head = if ($intro) { "$intro`n`n" } else { "" }
                 $body = $head + "_$($subjects.Count) commits - too many to list here._" + $footer
                 Write-Host "Commit list over the limit - replaced with a count"
               }
@@ -513,10 +522,10 @@ jobs:
               $useGenerated = $false
               Write-Host "Generated notes from $prev..$tag ($($subjects.Count) commits, $($body.Length) chars)"
             }
-          } elseif ($summary) {
-            # No previous tag, but a summary was written: publish it rather than falling back to
+          } elseif ($intro) {
+            # No previous tag, but a summary/table was written: publish it rather than falling back to
             # GitHub's generated notes, which would discard it.
-            Set-Content -Path $notesFile -Value $summary -Encoding utf8
+            Set-Content -Path $notesFile -Value $intro -Encoding utf8
             $useGenerated = $false
           }
           "file=$notesFile" >> $env:GITHUB_OUTPUT

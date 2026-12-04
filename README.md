@@ -16,6 +16,28 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 - **Linux Portable / Arch / Gentoo / Alpine / Void / NixOS (`.tar.gz`):** self-contained single-file tarballs for glibc (`linux-x64`, `linux-arm64`) and musl (`linux-musl-x64`, `linux-musl-arm64`) with patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, `udev/install-udev.sh`, `README-LINUX.md`, and `README-GENTOO.md`. **No `.NET 10` runtime required.**
 - **macOS (`osx-arm64` Apple Silicon & `osx-x64` Intel `.tar.gz`):** self-contained `OpenTabletArtist.app` bundle with bundled `OpenTabletDriver.Daemon` and `OpenTabletArtist.Dynamics` (ad-hoc signed; **no `.NET 10` runtime required** — see [macOS Setup Guide](docs/user/MACOS.md) for Gatekeeper first-launch & Input Monitoring/Accessibility grants).
 
+## Platform Support Comparison (Windows vs. Linux vs. macOS)
+
+> **No VMulti on Linux or macOS:** VMulti is a Windows-only virtual HID driver for Windows Ink. On Linux OTD uses `LinuxArtistMode` (`uinput`), and on macOS OTD uses `MacOSVirtualMouse` (native CoreGraphics Quartz tablet pressure/tilt events).
+
+| Capability | Windows (`win-x64`) | Linux (`x64` / `arm64`, `glibc` & `musl`) | macOS (`osx-arm64` & `osx-x64`) |
+|---|---|---|---|
+| **Release packages** | `.zip` (framework-dependent; requires `.NET 10` runtime) | `.deb`, `.rpm`, `.tar.gz` (`glibc` & `musl`; self-contained) | `.app` inside `.tar.gz` (self-contained) |
+| **VMulti driver required?** | **Yes** (for Windows Ink pressure) | **No** (not applicable) | **No** (not applicable) |
+| **Pen output, pressure & tilt** | **Works** (`WinInkAbsoluteMode` / `WinInkRelativeMode` via VMulti + native `AbsoluteMode` / `RelativeMode`) | **Works** (`LinuxArtistMode` via `uinput` + native `RelativeMode` + virtual mouse fallback) | **Works** (`AbsoluteMode` / `RelativeMode` via OTD `MacOSVirtualMouse` CoreGraphics tablet events) |
+| **Tablet detection, mapping & calibration** | **Works** | **Works** | **Works** *(V1 verified on Wacom Movink 13; RTM-500 / RTP-700 USB untested on live Mac here)* |
+| **Pen Dynamics (`OpenTabletArtist.Dynamics`)** | **Works** (`BundledPlugins/`) | **Works** (`BundledPlugins/`) | **Works** (`Contents/Resources/...zip`) |
+| **Touch strip (1–8), express keys & presets** | **Works** | **Works** | **Works** *(tablet bindings/presets; virtual pointer/click requires Accessibility grant)* |
+| **Scribble tester (`Absolute` & `Relative`)** | **Works** | **Works** | **Works** |
+| **Tray / menu-bar icon (`AppTray`)** | **Works** | **Works** *(GNOME needs AppIndicator extension)* | **Works** *(menu-bar item)* |
+| **Auto-run at login (`Settings → System`)** | **Works** (`HKCU\...\Run`, `--background`) | **Works** (`~/.config/autostart/OpenTabletArtist.desktop`, `--background`) | **Not supported** (`Settings → System` hidden; no LaunchAgent) |
+| **App menu / Start Menu entry** | **Works** (Start Menu `.lnk`) | **Works** (`~/.local/share/applications/` & system `.desktop`) | Drag `.app` to `/Applications` (`System` tab hidden) |
+| **Single-instance focus guard** | **Works** (named `Mutex` + `EventWaitHandle`) | **Works** (lock file + Unix socket) | **No-op** (each launch starts a new instance) |
+| **Global hotkeys (`Settings → Hotkeys`)** | **Works** (Win32 `RegisterHotKey`) | **No-op** (chords do not register off-Windows) | **No-op** (chords do not register off-Windows) |
+| **System clipboard (`Copy` buttons)** | **Works** (Win32 `CF_DIB` / `CF_UNICODETEXT`) | **Works** (`wl-copy` / `xclip` / `xsel`) | **No-op** (`ClipboardText` / `ClipboardImage` return `false`) |
+| **Health checks & OS permissions** | VMulti, Windows Ink, driver conflicts, elevation | `udev` rules, `/dev/hidraw*`, `uinput`, tray host, driver conflicts | **Input Monitoring** prompt; user grants **Input Monitoring** & **Accessibility** |
+| **Signing / first-launch UX** | Unsigned `.zip` | Unsigned `.deb` / `.rpm` / `.tar.gz` | Ad-hoc signed (`codesign`); first launch needs `xattr -cr` or Right-click → **Open** |
+
 ## Features
 
 ### Tablet Configuration (`Tablet`)

@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using OpenTabletArtist.Helpers;
 using OpenTabletArtist.Services;
 using OpenTabletArtist.ViewModels;
+using OtdInterop;
 
 namespace OpenTabletArtist;
 

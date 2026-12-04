@@ -64,7 +64,7 @@ public class SakuraPetals : Control
     private double _time; // accumulates to drive the global wind
     private double _opacity = AnimationSettings.PetalsOpacity; // user-set overall petal opacity (#207)
 
-    internal bool IsAnimating => _timer != null;
+    internal bool IsPetalAnimationRunning => _timer != null;
 
     public SakuraPetals()
     {

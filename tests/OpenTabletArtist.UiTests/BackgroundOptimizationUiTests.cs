@@ -48,23 +48,23 @@ public class BackgroundOptimizationUiTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            Assert.True(petals.IsAnimating);
+            Assert.True(petals.IsPetalAnimationRunning);
 
             window.Hide();
             Dispatcher.UIThread.RunJobs();
-            Assert.False(petals.IsAnimating);
+            Assert.False(petals.IsPetalAnimationRunning);
 
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            Assert.True(petals.IsAnimating);
+            Assert.True(petals.IsPetalAnimationRunning);
 
             window.WindowState = WindowState.Minimized;
             Dispatcher.UIThread.RunJobs();
-            Assert.False(petals.IsAnimating);
+            Assert.False(petals.IsPetalAnimationRunning);
 
             window.WindowState = WindowState.Normal;
             Dispatcher.UIThread.RunJobs();
-            Assert.True(petals.IsAnimating);
+            Assert.True(petals.IsPetalAnimationRunning);
         }
         finally
         {
@@ -72,7 +72,7 @@ public class BackgroundOptimizationUiTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        Assert.False(petals.IsAnimating);
+        Assert.False(petals.IsPetalAnimationRunning);
     }
 
     [AvaloniaFact]

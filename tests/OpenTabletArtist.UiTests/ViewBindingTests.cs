@@ -173,4 +173,20 @@ public class ViewBindingTests
             penBtnsWin.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void StartupView_BindsCleanly_OnCurrentPlatform()
+    {
+        var vm = new StartupViewModel();
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+        {
+            Assert.True(vm.StartupSupported);
+        }
+
+        using var errors = BindingErrors.Capture();
+        var view = new StartupView { DataContext = vm };
+        var win = HarnessTests.Show(view);
+        errors.AssertNone(nameof(StartupView));
+        win.Close();
+    }
 }

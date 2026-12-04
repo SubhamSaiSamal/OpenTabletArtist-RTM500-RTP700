@@ -11,7 +11,9 @@ An alternative desktop experience for [OpenTabletDriver](https://opentabletdrive
 Download the latest release from [GitHub Releases](https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700/releases):
 
 - **Windows (`win-x64` `.zip`):** single-file app + bundled OpenTabletDriver Daemon & WPF UX, offline `VoiDPlugins.WindowsInk`, SHA-256 verified `VMulti` installer, and `OpenTabletArtist.Dynamics`. Requires the `.NET 10` runtime.
-- **Linux / Gentoo (`linux-x64` & `linux-arm64` `.tar.gz`):** self-contained single-file app (`x86_64` and `aarch64`) + patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, OpenRC/systemd udev installer (`udev/install-udev.sh`), and `README-GENTOO.md`. **No `.NET 10` runtime install required.**
+- **Debian / Ubuntu / Mint / Pop!_OS (`.deb`):** `linux-x64.deb` (`amd64`) & `linux-arm64.deb` (`arm64`) installing `/usr/bin/opentabletartist`, `/opt/opentabletartist/`, desktop entry/icon, udev rules, `uinput` autoload, and `hid_uclogic` blacklist. **No `.NET 10` runtime required.**
+- **Fedora / RHEL / Nobara / openSUSE (`.rpm`):** `linux-x64.rpm` (`x86_64`) & `linux-arm64.rpm` (`aarch64`) with bundled app, daemon, plugin, desktop entry/icon, and udev rules. **No `.NET 10` runtime required.**
+- **Arch / Gentoo / Alpine / Void / NixOS / Portable (`.tar.gz`):** self-contained single-file tarballs for glibc (`linux-x64`, `linux-arm64`) and musl (`linux-musl-x64`, `linux-musl-arm64`) with patched `OpenTabletDriver.Daemon`, `OpenTabletArtist.Dynamics`, generated `99-opentabletdriver.rules`, `udev/install-udev.sh`, `README-LINUX.md`, and `README-GENTOO.md`. **No `.NET 10` runtime required.**
 
 ## Features
 
@@ -45,22 +47,29 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 - Automated health checks for daemon ownership, Windows Ink / VMulti state (Windows), driver package/service status, and unmapped multi-monitor setups.
 - Built-in daemon console output, tablet configuration explorer (`Supported Tablets`), raw config inspector, and plugin manager.
 
-## Gentoo / Linux Setup
+## Linux Setup (Ubuntu, Debian, Fedora, Arch, Alpine, Void & Gentoo)
 
-See [Gentoo Linux Setup Guide](docs/user/GENTOO.md) (`README-GENTOO.md` inside the Linux tarballs) for kernel options (`uinput`, `hidraw`, `hid_uclogic=m`), shared Portage libraries, and running:
+See [Linux Setup Guide](docs/user/LINUX.md) (`README-LINUX.md` inside Linux packages) and [Gentoo Setup Guide](docs/user/GENTOO.md) (`README-GENTOO.md`) for `.deb` / `.rpm` installation, kernel options (`uinput`, `hidraw`, `hid_uclogic=m`), shared libraries (including `musl` for Alpine/Void/Gentoo), and **Settings → System → Auto-run** (`~/.config/autostart/OpenTabletArtist.desktop` with `--background`).
 
 ```sh
+# Debian / Ubuntu / Mint
+sudo apt install ./OpenTabletArtist-*-linux-x64.deb
+
+# Fedora / Nobara / RHEL
+sudo dnf install ./OpenTabletArtist-*-linux-x64.rpm
+
+# Arch / Gentoo / Alpine / Void tarballs (use linux-musl-* on Alpine/Void musl)
 tar -xzf OpenTabletArtist-*-linux-*.tar.gz
 cd OpenTabletArtist
 sudo ./udev/install-udev.sh --blacklist-uclogic
 ./OpenTabletArtist
 ```
 
-`install-udev.sh` includes a `GROUP="input", MODE="0660"` rule alongside `TAG+="uaccess"` so OpenRC systems without `elogind` work out of the box.
+`install-udev.sh` (and the `.deb` / `.rpm` rules) include `GROUP="input", MODE="0660"` alongside `TAG+="uaccess"` so OpenRC systems without `elogind` work out of the box.
 
 ## Documentation & Recording
 
-- **[Gentoo Setup Guide](docs/user/GENTOO.md)** and **[User Manual](docs/user/USERMANUAL.md)**
+- **[Linux Setup Guide](docs/user/LINUX.md)**, **[Gentoo Setup Guide](docs/user/GENTOO.md)**, and **[User Manual](docs/user/USERMANUAL.md)**
 - **[Original Docs](https://docs.sevenpens.com/opentabletartist)**
 
 ### Record strokes for StrokeCorpus

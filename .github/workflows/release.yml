@@ -581,11 +581,20 @@ jobs:
             echo "No tag resolved" >&2
             exit 1
           fi
+          ver="${tag#v}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "deb_version=${ver//-/\~}" >> "$GITHUB_OUTPUT"
+          echo "rpm_version=${ver//-/.}" >> "$GITHUB_OUTPUT"
           echo "tarball_x64=OpenTabletArtist-$tag-linux-x64.tar.gz" >> "$GITHUB_OUTPUT"
           echo "tarball_arm64=OpenTabletArtist-$tag-linux-arm64.tar.gz" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-          echo "Releasing Linux x64 & arm64 builds for $tag"
+          echo "tarball_musl_x64=OpenTabletArtist-$tag-linux-musl-x64.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "tarball_musl_arm64=OpenTabletArtist-$tag-linux-musl-arm64.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "deb_x64=OpenTabletArtist-$tag-linux-x64.deb" >> "$GITHUB_OUTPUT"
+          echo "deb_arm64=OpenTabletArtist-$tag-linux-arm64.deb" >> "$GITHUB_OUTPUT"
+          echo "rpm_x64=OpenTabletArtist-$tag-linux-x64.rpm" >> "$GITHUB_OUTPUT"
+          echo "rpm_arm64=OpenTabletArtist-$tag-linux-arm64.rpm" >> "$GITHUB_OUTPUT"
+          echo "Releasing Linux tarballs (glibc & musl), .deb, and .rpm packages for $tag"
 
       - name: Check out the requested tag
         shell: bash
@@ -609,21 +618,22 @@ jobs:
           dotnet test tests/OtdHealth.Tests/OtdHealth.Tests.csproj -c Debug
           dotnet test tests/OtdHealth.Collector.Tests/OtdHealth.Collector.Tests.csproj -c Debug
 
-      - name: Build shared Linux plugin and udev assets
+      - name: Build shared Linux plugin, udev assets, and packaging tools
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v jq >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y jq
-          fi
+          sudo apt-get update && sudo apt-get install -y jq rpm binutils cpio
           dotnet build plugins/OpenTabletArtist.Dynamics/OpenTabletArtist.Dynamics.csproj -c Release
           mkdir -p publish/linux-shared/udev
           bash external/OpenTabletDriver/generate-rules.sh > publish/linux-shared/udev/99-opentabletdriver.rules
           cp scripts/linux/install-udev.sh publish/linux-shared/udev/install-udev.sh
           sed -i 's/\r$//' publish/linux-shared/udev/99-opentabletdriver.rules publish/linux-shared/udev/install-udev.sh
+          sed -E 's/(TAG\+="uaccess", TAG\+="udev-acl")/\1, GROUP="input", MODE="0660"/g' \
+            publish/linux-shared/udev/99-opentabletdriver.rules > publish/linux-shared/udev/99-opentabletdriver-pkg.rules
+          chmod 0644 publish/linux-shared/udev/99-opentabletdriver.rules publish/linux-shared/udev/99-opentabletdriver-pkg.rules
           chmod +x publish/linux-shared/udev/install-udev.sh
 
-      - name: Publish, verify, and package Linux x64 & arm64 tarballs
+      - name: Publish, verify, and package Linux tarballs (glibc & musl)
         shell: bash
         env:
           HOME: ${{ runner.temp }}/smoke-home
@@ -637,7 +647,7 @@ jobs:
           rev=$(git -C external/OpenTabletDriver rev-parse --short=8 HEAD)
           mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$OTA_APPDATA" release-linux-payload
 
-          for rid in linux-x64 linux-arm64; do
+          for rid in linux-x64 linux-arm64 linux-musl-x64 linux-musl-arm64; do
             echo "=== Building $rid ==="
             stage="publish/$rid"
             root="$stage/OpenTabletArtist"
@@ -663,11 +673,12 @@ jobs:
               "$root/BundledPlugins/OpenTabletArtistDynamics/"
             cp publish/linux-shared/udev/99-opentabletdriver.rules "$root/udev/99-opentabletdriver.rules"
             cp publish/linux-shared/udev/install-udev.sh "$root/udev/install-udev.sh"
+            cp docs/user/LINUX.md "$root/README-LINUX.md"
             cp docs/user/GENTOO.md "$root/README-GENTOO.md"
             chmod +x "$root/udev/install-udev.sh" "$root/OpenTabletArtist" "$root/Daemon/OpenTabletDriver.Daemon"
             find "$root" \( -name '*.pdb' -o -name '*.dbg' \) -delete
 
-            loose_root=$(find "$root" -maxdepth 1 -type f ! -name 'OpenTabletArtist' ! -name 'README-GENTOO.md' -printf '%f\n')
+            loose_root=$(find "$root" -maxdepth 1 -type f ! -name 'OpenTabletArtist' ! -name 'README-LINUX.md' ! -name 'README-GENTOO.md' -printf '%f\n')
             if [ -n "$loose_root" ]; then
               echo "::error::Unexpected files in $rid bundle root: $loose_root"
               exit 1
@@ -684,22 +695,251 @@ jobs:
             daemon_file=$(file "$root/Daemon/OpenTabletDriver.Daemon")
             echo "$app_file"
             echo "$daemon_file"
-            if [ "$rid" = "linux-x64" ]; then
-              echo "$app_file" | grep -q 'x86-64'
-              echo "$daemon_file" | grep -q 'x86-64'
-              report="$RUNNER_TEMP/bundle-verification-$rid.txt"
-              ./"$root/OpenTabletArtist" --verify-bundle "$report"
-              cat "$report"
-              ./"$root/Daemon/OpenTabletDriver.Daemon" --version
-            else
-              echo "$app_file" | grep -q 'aarch64'
-              echo "$daemon_file" | grep -q 'aarch64'
-            fi
+            case "$rid" in
+              linux-x64)
+                echo "$app_file" | grep -q 'x86-64'
+                echo "$daemon_file" | grep -q 'x86-64'
+                report="$RUNNER_TEMP/bundle-verification-$rid.txt"
+                ./"$root/OpenTabletArtist" --verify-bundle "$report"
+                cat "$report"
+                ./"$root/Daemon/OpenTabletDriver.Daemon" --version
+                ;;
+              linux-arm64)
+                echo "$app_file" | grep -q 'aarch64'
+                echo "$daemon_file" | grep -q 'aarch64'
+                ;;
+              linux-musl-x64)
+                echo "$app_file" | grep -q 'x86-64'
+                echo "$daemon_file" | grep -q 'x86-64'
+                readelf -l "$root/OpenTabletArtist" | grep -q 'ld-musl'
+                readelf -l "$root/Daemon/OpenTabletDriver.Daemon" | grep -q 'ld-musl'
+                ;;
+              linux-musl-arm64)
+                echo "$app_file" | grep -q 'aarch64'
+                echo "$daemon_file" | grep -q 'aarch64'
+                readelf -l "$root/OpenTabletArtist" | grep -q 'ld-musl'
+                readelf -l "$root/Daemon/OpenTabletDriver.Daemon" | grep -q 'ld-musl'
+                ;;
+            esac
 
             tar -C "$stage" -czf "release-linux-payload/OpenTabletArtist-$tag-$rid.tar.gz" OpenTabletArtist
           done
 
-      - name: Upload Linux release tarball artifacts
+      - name: Build and verify Debian (.deb) packages (amd64 & arm64)
+        shell: bash
+        env:
+          HOME: ${{ runner.temp }}/smoke-home
+          XDG_CONFIG_HOME: ${{ runner.temp }}/smoke-config
+          XDG_DATA_HOME: ${{ runner.temp }}/smoke-data
+          OTA_APPDATA: ${{ runner.temp }}/smoke-appdata
+        run: |
+          set -euo pipefail
+          tag="${{ steps.ver.outputs.tag }}"
+          deb_ver="${{ steps.ver.outputs.deb_version }}"
+
+          for rid in linux-x64 linux-arm64; do
+            if [ "$rid" = "linux-x64" ]; then
+              deb_arch="amd64"
+            else
+              deb_arch="arm64"
+            fi
+
+            deb_root="publish/deb-$rid"
+            rm -rf "$deb_root"
+            mkdir -p \
+              "$deb_root/DEBIAN" \
+              "$deb_root/opt/opentabletartist" \
+              "$deb_root/usr/bin" \
+              "$deb_root/usr/share/applications" \
+              "$deb_root/usr/share/icons/hicolor/256x256/apps" \
+              "$deb_root/usr/share/icons/hicolor/scalable/apps" \
+              "$deb_root/usr/lib/udev/rules.d" \
+              "$deb_root/usr/lib/modules-load.d" \
+              "$deb_root/usr/lib/modprobe.d"
+
+            cp -a "publish/$rid/OpenTabletArtist/." "$deb_root/opt/opentabletartist/"
+            cp OpenTabletArtist/Assets/appicon.png "$deb_root/usr/share/icons/hicolor/256x256/apps/opentabletartist.png"
+            cp OpenTabletArtist/Assets/appicon.svg "$deb_root/usr/share/icons/hicolor/scalable/apps/opentabletartist.svg"
+            cp publish/linux-shared/udev/99-opentabletdriver-pkg.rules "$deb_root/usr/lib/udev/rules.d/99-opentabletdriver.rules"
+            echo "uinput" > "$deb_root/usr/lib/modules-load.d/opentabletdriver-uinput.conf"
+            cat > "$deb_root/usr/lib/modprobe.d/99-opentabletdriver-blacklist.conf" <<'EOF'
+          # Let OpenTabletDriver claim Huion / UC-Logic tablets directly via hidraw.
+          blacklist hid_uclogic
+          EOF
+
+            cat > "$deb_root/usr/bin/opentabletartist" <<'EOF'
+          #!/bin/sh
+          exec /opt/opentabletartist/OpenTabletArtist "$@"
+          EOF
+            chmod 0755 "$deb_root/usr/bin/opentabletartist"
+
+            cat > "$deb_root/usr/share/applications/opentabletartist.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=OpenTabletArtist
+          Comment=Tablet configuration and Huion artist driver companion
+          Exec=/usr/bin/opentabletartist
+          Icon=opentabletartist
+          Terminal=false
+          Categories=Graphics;Settings;HardwareSettings;
+          StartupWMClass=OpenTabletArtist
+          EOF
+            chmod 0644 \
+              "$deb_root/usr/share/applications/opentabletartist.desktop" \
+              "$deb_root/usr/share/icons/hicolor/256x256/apps/opentabletartist.png" \
+              "$deb_root/usr/share/icons/hicolor/scalable/apps/opentabletartist.svg" \
+              "$deb_root/usr/lib/udev/rules.d/99-opentabletdriver.rules" \
+              "$deb_root/usr/lib/modules-load.d/opentabletdriver-uinput.conf" \
+              "$deb_root/usr/lib/modprobe.d/99-opentabletdriver-blacklist.conf"
+
+            installed_kb=$(du -sk "$deb_root/opt" "$deb_root/usr" | awk '{s+=$1} END {print s}')
+            cat > "$deb_root/DEBIAN/control" <<EOF
+          Package: opentabletartist
+          Version: $deb_ver
+          Section: graphics
+          Priority: optional
+          Architecture: $deb_arch
+          Installed-Size: $installed_kb
+          Maintainer: somewhat69 <https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700>
+          Homepage: https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700
+          Depends: libfontconfig1, libx11-6, libice6, libsm6, libxcursor1, libxrandr2, zlib1g
+          Recommends: libicu74 | libicu72 | libicu70 | libicu67
+          Description: OpenTabletArtist companion app for pen tablets (RTM-500 / RTP-700)
+           Self-contained OpenTabletArtist GUI with bundled OpenTabletDriver daemon,
+           Huion RTM-500/RTP-700 8-step touch strip support, presets, pressure testing,
+           and XDG login autostart.
+          EOF
+
+            cat > "$deb_root/DEBIAN/postinst" <<'EOF'
+          #!/bin/sh
+          set -e
+          if [ "$1" = "configure" ]; then
+            command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+            command -v udevadm >/dev/null 2>&1 && udevadm control --reload-rules || true
+            command -v udevadm >/dev/null 2>&1 && udevadm trigger --subsystem-match=hidraw --subsystem-match=usb --subsystem-match=misc || true
+            command -v modprobe >/dev/null 2>&1 && modprobe uinput >/dev/null 2>&1 || true
+            command -v modprobe >/dev/null 2>&1 && modprobe -r hid_uclogic >/dev/null 2>&1 || true
+          fi
+          exit 0
+          EOF
+
+            cat > "$deb_root/DEBIAN/postrm" <<'EOF'
+          #!/bin/sh
+          set -e
+          command -v udevadm >/dev/null 2>&1 && udevadm control --reload-rules || true
+          exit 0
+          EOF
+            chmod 0755 "$deb_root/DEBIAN/postinst" "$deb_root/DEBIAN/postrm"
+
+            deb_out="release-linux-payload/OpenTabletArtist-$tag-$rid.deb"
+            dpkg-deb --root-owner-group --build "$deb_root" "$deb_out"
+            dpkg-deb -I "$deb_out"
+            dpkg-deb -c "$deb_out" | grep -q '/opt/opentabletartist/OpenTabletArtist'
+            dpkg-deb -c "$deb_out" | grep -q '/usr/lib/udev/rules.d/99-opentabletdriver.rules'
+
+            if [ "$rid" = "linux-x64" ]; then
+              sudo dpkg -i "$deb_out"
+              /usr/bin/opentabletartist --verify-bundle "$RUNNER_TEMP/deb-bundle-verify.txt"
+              cat "$RUNNER_TEMP/deb-bundle-verify.txt"
+              /opt/opentabletartist/Daemon/OpenTabletDriver.Daemon --version
+              grep -q '256c.*006d' /usr/lib/udev/rules.d/99-opentabletdriver.rules
+              grep -q 'GROUP="input"' /usr/lib/udev/rules.d/99-opentabletdriver.rules
+              sudo dpkg -r opentabletartist
+            fi
+          done
+
+      - name: Build and verify RPM (.rpm) packages (x86_64 & aarch64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ steps.ver.outputs.tag }}"
+          rpm_ver="${{ steps.ver.outputs.rpm_version }}"
+
+          for rid in linux-x64 linux-arm64; do
+            if [ "$rid" = "linux-x64" ]; then
+              rpm_arch="x86_64"
+            else
+              rpm_arch="aarch64"
+            fi
+
+            stage_root="publish/rpm-stage-$rid"
+            rpm_top="$PWD/publish/rpmbuild-$rid"
+            rm -rf "$stage_root" "$rpm_top"
+            mkdir -p "$stage_root" "$rpm_top/BUILD" "$rpm_top/RPMS" "$rpm_top/SOURCES" "$rpm_top/SPECS" "$rpm_top/SRPMS"
+            dpkg-deb -x "release-linux-payload/OpenTabletArtist-$tag-$rid.deb" "$stage_root"
+
+            spec_file="$rpm_top/SPECS/opentabletartist.spec"
+            cat > "$spec_file" <<EOF
+          %define _binary_payload w6.gzdio
+          %define __os_install_post %{nil}
+          %define _build_id_links none
+          %global debug_package %{nil}
+
+          Name:           opentabletartist
+          Version:        $rpm_ver
+          Release:        1
+          Summary:        OpenTabletArtist companion app for pen tablets (RTM-500 / RTP-700)
+          License:        GPL-3.0-or-later
+          URL:            https://github.com/somewhat69/OpenTabletArtist-RTM500-RTP700
+          AutoReqProv:    no
+
+          %description
+          Self-contained OpenTabletArtist GUI with bundled OpenTabletDriver daemon,
+          Huion RTM-500/RTP-700 8-step touch strip support, presets, pressure testing,
+          and XDG login autostart.
+
+          %install
+          mkdir -p %{buildroot}
+          cp -a "%{_stage_root}"/. %{buildroot}/
+
+          %files
+          %defattr(-,root,root,-)
+          /opt/opentabletartist
+          /usr/bin/opentabletartist
+          /usr/share/applications/opentabletartist.desktop
+          /usr/share/icons/hicolor/256x256/apps/opentabletartist.png
+          /usr/share/icons/hicolor/scalable/apps/opentabletartist.svg
+          /usr/lib/udev/rules.d/99-opentabletdriver.rules
+          /usr/lib/modules-load.d/opentabletdriver-uinput.conf
+          /usr/lib/modprobe.d/99-opentabletdriver-blacklist.conf
+
+          %post
+          command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || :
+          command -v udevadm >/dev/null 2>&1 && udevadm control --reload-rules || :
+          command -v udevadm >/dev/null 2>&1 && udevadm trigger --subsystem-match=hidraw --subsystem-match=usb --subsystem-match=misc || :
+          command -v modprobe >/dev/null 2>&1 && modprobe uinput >/dev/null 2>&1 || :
+          command -v modprobe >/dev/null 2>&1 && modprobe -r hid_uclogic >/dev/null 2>&1 || :
+
+          %postun
+          command -v udevadm >/dev/null 2>&1 && udevadm control --reload-rules || :
+          EOF
+
+            rpmbuild \
+              --define "_topdir $rpm_top" \
+              --define "_stage_root $PWD/$stage_root" \
+              --target "$rpm_arch-linux" \
+              -bb "$spec_file"
+
+            built_rpm=$(find "$rpm_top/RPMS" -name '*.rpm' -type f | head -n 1)
+            if [ -z "$built_rpm" ]; then
+              echo "::error::Failed to find built RPM for $rid"
+              exit 1
+            fi
+            rpm_out="release-linux-payload/OpenTabletArtist-$tag-$rid.rpm"
+            mv "$built_rpm" "$rpm_out"
+            rpm -qip "$rpm_out"
+            rpm -qlp "$rpm_out" | grep -q '/opt/opentabletartist/OpenTabletArtist'
+            rpm -qlp "$rpm_out" | grep -q '/usr/lib/udev/rules.d/99-opentabletdriver.rules'
+
+            # Verify .NET single-file bundle payload inside RPM is byte-for-byte intact (not stripped)
+            rpm_check="$RUNNER_TEMP/rpm-check-$rid"
+            rm -rf "$rpm_check" && mkdir -p "$rpm_check"
+            rpm2cpio "$rpm_out" | (cd "$rpm_check" && cpio -idm --quiet ./opt/opentabletartist/OpenTabletArtist ./opt/opentabletartist/Daemon/OpenTabletDriver.Daemon)
+            cmp -s "publish/$rid/OpenTabletArtist/OpenTabletArtist" "$rpm_check/opt/opentabletartist/OpenTabletArtist"
+            cmp -s "publish/$rid/OpenTabletArtist/Daemon/OpenTabletDriver.Daemon" "$rpm_check/opt/opentabletartist/Daemon/OpenTabletDriver.Daemon"
+          done
+
+      - name: Upload Linux release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: release-linux
@@ -708,6 +948,12 @@ jobs:
     outputs:
       tarball_x64: ${{ steps.ver.outputs.tarball_x64 }}
       tarball_arm64: ${{ steps.ver.outputs.tarball_arm64 }}
+      tarball_musl_x64: ${{ steps.ver.outputs.tarball_musl_x64 }}
+      tarball_musl_arm64: ${{ steps.ver.outputs.tarball_musl_arm64 }}
+      deb_x64: ${{ steps.ver.outputs.deb_x64 }}
+      deb_arm64: ${{ steps.ver.outputs.deb_arm64 }}
+      rpm_x64: ${{ steps.ver.outputs.rpm_x64 }}
+      rpm_arm64: ${{ steps.ver.outputs.rpm_arm64 }}
 
   publish:
     needs: [ release, release-linux ]
@@ -730,6 +976,12 @@ jobs:
           zip="artifacts/${{ needs.release.outputs.zip }}"
           tarball_x64="artifacts/${{ needs.release-linux.outputs.tarball_x64 }}"
           tarball_arm64="artifacts/${{ needs.release-linux.outputs.tarball_arm64 }}"
+          tarball_musl_x64="artifacts/${{ needs.release-linux.outputs.tarball_musl_x64 }}"
+          tarball_musl_arm64="artifacts/${{ needs.release-linux.outputs.tarball_musl_arm64 }}"
+          deb_x64="artifacts/${{ needs.release-linux.outputs.deb_x64 }}"
+          deb_arm64="artifacts/${{ needs.release-linux.outputs.deb_arm64 }}"
+          rpm_x64="artifacts/${{ needs.release-linux.outputs.rpm_x64 }}"
+          rpm_arm64="artifacts/${{ needs.release-linux.outputs.rpm_arm64 }}"
           use_generated="${{ needs.release.outputs.useGenerated }}"
           notes_file="artifacts/${{ needs.release.outputs.notesName }}"
 
@@ -741,4 +993,14 @@ jobs:
               gh release create "$tag" --title "OpenTabletArtist $tag" --generate-notes --target "${{ github.sha }}"
             fi
           fi
-          gh release upload "$tag" "$zip" "$tarball_x64" "$tarball_arm64" --clobber
+          gh release upload "$tag" \
+            "$zip" \
+            "$tarball_x64" \
+            "$tarball_arm64" \
+            "$tarball_musl_x64" \
+            "$tarball_musl_arm64" \
+            "$deb_x64" \
+            "$deb_arm64" \
+            "$rpm_x64" \
+            "$rpm_arm64" \
+            --clobber

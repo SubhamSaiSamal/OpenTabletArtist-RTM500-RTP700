@@ -47,19 +47,12 @@ public partial class SettingsViewModel : ObservableObject
         VMultiViewModel vmulti, PresetsViewModel presets, DeveloperViewModel developer)
     {
         _hotkeys = hotkeys;
-        // The "System" pivot holds each OS's own integration capabilities, kept deliberately separate so
-        // Windows and Linux each do their native thing (no shared abstraction). On Windows it's Startup +
-        // Shortcut stacked; on Linux it's the single application-menu-entry (.desktop) card, the counterpart
-        // to the Windows Start-menu shortcut. macOS has no equivalent yet, so the pivot is hidden there (see
-        // TabAppliesToOs).
-        //
-        // Driver Cleanup used to be System's right column (#drivers-tab). It is not an integration
-        // capability — it removes somebody else's driver — and it is the longest page of the three, so it
-        // took the whole right side while Startup and Shortcut are a toggle and a checkbox. Its own pivot
-        // now, which also leaves System as a single column of two small cards.
+        // The "System" pivot holds each OS's own integration capabilities: Startup + Shortcut on
+        // Windows, and Startup (XDG autostart) + Application menu entry (.desktop) on Linux. macOS
+        // has no equivalent yet, so the pivot is hidden there (see TabAppliesToOs).
         object system = OperatingSystem.IsWindows()
             ? new CompositeSectionViewModel(startup, shortcut)
-            : desktopEntry;
+            : new CompositeSectionViewModel(startup, desktopEntry);
 
         // Both drivers the app manages, side by side: what is wrong with the machine's existing drivers on
         // the left, the virtual pen driver OTD needs on the right. VMulti had its own ADVANCED pivot until

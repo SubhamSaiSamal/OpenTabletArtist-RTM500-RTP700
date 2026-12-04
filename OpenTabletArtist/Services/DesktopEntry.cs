@@ -94,7 +94,7 @@ public static class DesktopEntry
         return sb.ToString();
     }
 
-    private static string? TryWriteIcon()
+    internal static string? TryWriteIcon()
     {
         try
         {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using OpenTabletArtist.Domain;
@@ -64,16 +65,13 @@ public sealed class AppIconConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not string s || string.IsNullOrWhiteSpace(s)) return null;
-
-        var key = ResourceKeyFor(s);
-        if (Application.Current?.TryFindResource(key, out var found) == true && found is Geometry geo)
-            return geo;
-
-        return Application.Current?.TryFindResource("IconApplication", out var fallback) == true
-            && fallback is Geometry fbGeo
-            ? fbGeo
-            : null;
+        return TryIcon(ResourceKeyFor(s)) ?? TryIcon("IconApplication");
     }
+
+    private static Geometry? TryIcon(string key) =>
+        Application.Current?.TryFindResource(key, out var found) == true && found is Geometry geo
+            ? geo
+            : null;
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();

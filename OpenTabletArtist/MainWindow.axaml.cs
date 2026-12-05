@@ -164,7 +164,7 @@ public partial class MainWindow : Window
     // rendering the content alone drops the backdrop and leaves cards floating on transparent.
     private Control? RootVisual => Content as Control;
 
-    // The nav-bar on-page capture control: render whatever page is currently shown.
+    // The footer's on-page capture control: render whatever page is currently shown.
     private void OnCapturePage(object? sender, RoutedEventArgs e)
     {
         var saved = RootVisual is { } v
@@ -173,7 +173,7 @@ public partial class MainWindow : Window
         _ = FlashCaptureButton(saved > 0);
     }
 
-    // Briefly confirm the capture on the button itself (no room for a status line in the nav).
+    // Briefly confirm the capture on the button itself (no room for a status line in the footer).
     private async Task FlashCaptureButton(bool ok)
     {
         var original = CapturePageButton.Content;

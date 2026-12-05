@@ -504,3 +504,71 @@ public class HotkeysWorkflowTests
         Assert.DoesNotContain(vm.Actions, a => a.Title == "Cycle touch strip mode");
     }
 }
+
+public class AutoSwitchAppsViewModelTests
+{
+    [Fact]
+    public void PredefinedApps_ReflectInitialSelection_AndToggleCleanly()
+    {
+        var vm = new AutoSwitchAppsViewModel("Painting", "krita.exe");
+
+        var krita = Assert.Single(vm.PredefinedApps, a => a.DisplayName == "Krita");
+        var photoshop = Assert.Single(vm.PredefinedApps, a => a.DisplayName == "Photoshop");
+        Assert.True(krita.IsSelected);
+        Assert.False(photoshop.IsSelected);
+
+        photoshop.ToggleCommand.Execute(photoshop);
+        Assert.True(photoshop.IsSelected);
+        Assert.Equal("krita.exe, Photoshop", vm.AppsText);
+
+        krita.ToggleCommand.Execute(krita);
+        Assert.False(krita.IsSelected);
+        Assert.Equal("Photoshop", vm.AppsText);
+
+        vm.ClearAppsCommand.Execute(null);
+        Assert.Equal("", vm.AppsText);
+        Assert.False(photoshop.IsSelected);
+    }
+
+    [Fact]
+    public void LastOtherApp_AndOtherPresetConflicts_AreSurfaced()
+    {
+        var others = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["photoshop"] = "Retouch",
+        };
+        var vm = new AutoSwitchAppsViewModel("Painting", "", "obs64", others);
+
+        Assert.True(vm.HasLastOtherApp);
+        Assert.False(vm.IsLastOtherAppSelected);
+        Assert.False(vm.HasConflict);
+
+        vm.ToggleLastOtherAppCommand.Execute(null);
+        Assert.True(vm.IsLastOtherAppSelected);
+        Assert.Equal("obs64", vm.AppsText);
+
+        var photoshop = Assert.Single(vm.PredefinedApps, a => a.DisplayName == "Photoshop");
+        Assert.True(photoshop.IsClaimedElsewhere);
+        Assert.Contains("Retouch", photoshop.ToolTipText);
+
+        photoshop.ToggleCommand.Execute(photoshop);
+        Assert.True(vm.HasConflict);
+        Assert.Contains("Retouch", vm.ConflictText);
+    }
+
+    [Fact]
+    public void SaveAndCancel_SetResult_AndRaiseClose()
+    {
+        var vm = new AutoSwitchAppsViewModel("Painting", "krita");
+        int closed = 0;
+        vm.CloseRequested += () => closed++;
+
+        vm.CancelDialogCommand.Execute(null);
+        Assert.Null(vm.Result);
+        Assert.Equal(1, closed);
+
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("krita", vm.Result);
+        Assert.Equal(2, closed);
+    }
+}

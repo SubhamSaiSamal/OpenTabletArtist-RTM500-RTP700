@@ -302,4 +302,34 @@ public class WorkflowViewTests
         Assert.DoesNotContain("MODE CYCLING", VisibleText(view));
         window.Close();
     }
+
+    [AvaloniaFact]
+    public void AutoSwitchAppsDialog_BindsCleanly_AndTogglesPredefinedApps()
+    {
+        var vm = new AutoSwitchAppsViewModel("Painting", "Photoshop", "obs64");
+        using var errors = BindingErrors.Capture();
+        var dialog = new AutoSwitchAppsDialog(vm);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+        errors.AssertNone(nameof(AutoSwitchAppsDialog));
+
+        var buttons = dialog.GetVisualDescendants().OfType<Button>().ToList();
+        var kritaBtn = buttons.Single(b => Equals(b.Content, "Krita"));
+        var photoshopBtn = buttons.Single(b => Equals(b.Content, "Photoshop"));
+
+        Assert.True(photoshopBtn.Classes.Contains("selected"));
+        Assert.False(kritaBtn.Classes.Contains("selected"));
+
+        kritaBtn.Command!.Execute(kritaBtn.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(kritaBtn.Classes.Contains("selected"));
+        Assert.Equal("Photoshop, krita", vm.AppsText);
+
+        var saveBtn = buttons.Single(b => Equals(b.Content, "Save"));
+        saveBtn.Command!.Execute(saveBtn.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Photoshop, krita", vm.Result);
+    }
 }

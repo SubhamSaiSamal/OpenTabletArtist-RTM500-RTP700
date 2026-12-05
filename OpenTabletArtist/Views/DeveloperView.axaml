@@ -254,7 +254,7 @@
                     </StackPanel>
 
                     <c:ToggleSetting Label="On-page screenshot control"
-                                     Description="Show a small Capture page button at the bottom of the nav bar, so you can screenshot whichever page you're currently viewing."
+                                     Description="Show a small Capture page button in the bottom footer bar, so you can screenshot whichever page you're currently viewing."
                                      IsChecked="{Binding Settings.OnPageScreenshot}" />
 
                     <TextBlock x:Name="ScreenshotStatus" TextWrapping="Wrap"

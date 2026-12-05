@@ -4,6 +4,10 @@ using System.Linq;
 
 namespace OpenTabletArtist.Domain;
 
+/// <summary>A curated application offered as a one-click option when linking a preset for
+/// automatic per-app switching.</summary>
+public sealed record PredefinedAutoSwitchApp(string DisplayName, string RuleName, string Description);
+
 /// <summary>
 /// The matching rules behind per-app preset switching: how an application name the artist typed is
 /// compared with the names the OS gives the focused application. Pure, so the rules are testable without
@@ -11,6 +15,31 @@ namespace OpenTabletArtist.Domain;
 /// </summary>
 public static class AppAutoSwitchRules
 {
+    /// <summary>Common drawing, design, 3D, video, and browser applications offered as one-click choices
+    /// when linking a preset. Every <see cref="PredefinedAutoSwitchApp.RuleName"/> matches via
+    /// <see cref="Matches"/> across Windows, macOS, and Linux.</summary>
+    public static IReadOnlyList<PredefinedAutoSwitchApp> PredefinedApps { get; } =
+    [
+        new("Krita", "krita", "Krita (krita / org.kde.krita)"),
+        new("Photoshop", "Photoshop", "Adobe Photoshop"),
+        new("Clip Studio Paint", "Clip Studio Paint", "Clip Studio Paint (CLIPStudioPaint)"),
+        new("Blender", "blender", "Blender 3D"),
+        new("GIMP", "gimp", "GIMP (GNU Image Manipulation Program)"),
+        new("Aseprite", "aseprite", "Aseprite pixel art editor"),
+        new("Figma", "Figma", "Figma desktop app"),
+        new("Illustrator", "Illustrator", "Adobe Illustrator"),
+        new("Inkscape", "inkscape", "Inkscape vector editor"),
+        new("PaintTool SAI", "sai", "PaintTool SAI"),
+        new("Affinity", "Affinity", "Affinity Photo / Designer / Publisher"),
+        new("ZBrush", "ZBrush", "Maxon ZBrush"),
+        new("Premiere Pro", "Premiere Pro", "Adobe Premiere Pro"),
+        new("DaVinci Resolve", "Resolve", "DaVinci Resolve"),
+        new("Chrome", "chrome", "Google Chrome"),
+        new("Edge", "msedge", "Microsoft Edge"),
+        new("Firefox", "firefox", "Mozilla Firefox"),
+        new("osu!", "osu!", "osu! rhythm game"),
+    ];
+
     /// <summary>The master switch. Default off: nothing changes presets on its own until asked to.</summary>
     public const string EnabledKey = "AutoSwitch:Enabled";
 

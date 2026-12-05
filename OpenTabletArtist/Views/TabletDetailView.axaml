@@ -793,19 +793,17 @@
                                   ToolTip.Tip="Turn all express keys on or off. Your mappings are kept and restored when you turn them back on." />
                 </StackPanel>
 
-                <!-- Two columns of cards so a dozen keys stay on one screen; the shared card template
-                     supplies the vertical gap between rows, the wrapper the gutter. Half of 600 keeps a
-                     row's "…" close to the label it belongs to. -->
+                <!-- Two columns of cards so a dozen keys stay on one screen; each row sizes dynamically
+                     to its own content instead of stretching short rows to match a warning row. -->
                 <ItemsControl ItemsSource="{Binding AuxButtons}" IsVisible="{Binding !NoAuxButtons}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="2" />
+                            <ctrl:DynamicColumnsPanel Columns="2" ColumnSpacing="16" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ButtonBindingCard}"
-                                            Margin="0,0,16,0" />
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ButtonBindingCard}" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

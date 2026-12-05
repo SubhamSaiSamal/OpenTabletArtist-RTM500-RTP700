@@ -59,6 +59,30 @@ public class AppAutoSwitchRulesTests
         Assert.Equal("Painting", AppAutoSwitchRules.Match(rules, ["krita"]));
         Assert.Null(AppAutoSwitchRules.Match(rules, ["Finder", "com.apple.finder"]));
     }
+
+    [Fact]
+    public void PredefinedApps_IncludeCommonCreativeApps_WithUniqueMatchableRules()
+    {
+        var apps = AppAutoSwitchRules.PredefinedApps;
+
+        Assert.Contains(apps, a => a.DisplayName == "Krita");
+        Assert.Contains(apps, a => a.DisplayName == "Photoshop");
+        Assert.Contains(apps, a => a.DisplayName == "Clip Studio Paint");
+        Assert.Contains(apps, a => a.DisplayName == "Blender");
+        Assert.Contains(apps, a => a.DisplayName == "GIMP");
+        Assert.Contains(apps, a => a.DisplayName == "Aseprite");
+        Assert.Contains(apps, a => a.DisplayName == "Figma");
+
+        var seen = new HashSet<string>(System.StringComparer.Ordinal);
+        foreach (var app in apps)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(app.DisplayName));
+            Assert.False(string.IsNullOrWhiteSpace(app.RuleName));
+            Assert.False(string.IsNullOrWhiteSpace(app.Description));
+            Assert.True(seen.Add(AppAutoSwitchRules.Normalize(app.RuleName)));
+            Assert.True(AppAutoSwitchRules.Matches(app.RuleName, app.RuleName));
+        }
+    }
 }
 
 public class AutoSwitchDeciderTests

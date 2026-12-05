@@ -38,6 +38,14 @@ public interface IDialogService
     /// <summary>Prompts for a line of text; returns null if cancelled.</summary>
     Task<string?> ShowInputAsync(string title, string prompt, string defaultValue = "");
 
+    /// <summary>Opens the per-preset application picker dialog with predefined apps and custom input;
+    /// returns the edited comma-separated application list, or null if cancelled.</summary>
+    Task<string?> ShowAutoSwitchAppsAsync(
+        string presetName,
+        string currentApps = "",
+        string? lastOtherApp = null,
+        IReadOnlyDictionary<string, string>? otherPresetApps = null);
+
     /// <summary>Opens the on-screen hotkey picker (optionally pre-filled with <paramref name="initial"/>);
     /// returns the chosen chord, or null if cancelled. (#320)</summary>
     Task<HotkeyChord?> ShowHotkeyCaptureAsync(HotkeyChord? initial = null);
@@ -180,6 +188,18 @@ public class DialogService : IDialogService
     public Task<bool> ShowConfirmAsync(string title, string message) => Dialogs.ShowConfirmAsync(title, message);
     public Task<string?> ShowInputAsync(string title, string prompt, string defaultValue = "")
         => Dialogs.ShowInputAsync(title, prompt, defaultValue);
+
+    public async Task<string?> ShowAutoSwitchAppsAsync(
+        string presetName,
+        string currentApps = "",
+        string? lastOtherApp = null,
+        IReadOnlyDictionary<string, string>? otherPresetApps = null)
+    {
+        var owner = Dialogs.GetMainWindow();
+        return owner != null
+            ? await Views.AutoSwitchAppsDialog.ShowAsync(owner, presetName, currentApps, lastOtherApp, otherPresetApps)
+            : null;
+    }
 
     public async Task<HotkeyChord?> ShowHotkeyCaptureAsync(HotkeyChord? initial = null)
     {

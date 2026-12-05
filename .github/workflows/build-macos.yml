@@ -65,3 +65,22 @@ jobs:
             Write-Host "::warning::$err"
             exit $code
           }
+
+      - name: Determine artifact label
+        id: artifact_meta
+        shell: pwsh
+        run: |
+          $label = if ('${{ github.event_name }}' -eq 'pull_request') { 'pr-${{ github.event.pull_request.number }}' } else { 'master-${{ github.run_number }}' }
+          "label=$label" >> $env:GITHUB_OUTPUT
+
+      - name: Package macOS test builds
+        shell: bash
+        run: bash ./scripts/package-pr-macos.sh "${{ steps.artifact_meta.outputs.label }}" artifacts/macos
+
+      - name: Upload macOS test builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTabletArtist-${{ steps.artifact_meta.outputs.label }}-macos
+          path: artifacts/macos
+          retention-days: 14
+          if-no-files-found: error

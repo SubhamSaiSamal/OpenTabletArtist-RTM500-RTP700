@@ -21,6 +21,7 @@ public partial class PresetsView : UserControl
     private void OnDuplicatePreset(object? sender, RoutedEventArgs e) => Invoke(sender, vm => vm.DuplicatePresetCommand);
     private void OnRenamePreset(object? sender, RoutedEventArgs e) => Invoke(sender, vm => vm.RenamePresetCommand);
     private void OnDeletePreset(object? sender, RoutedEventArgs e) => Invoke(sender, vm => vm.DeletePresetCommand);
+    private void OnAutoSwitchApps(object? sender, RoutedEventArgs e) => Invoke(sender, vm => vm.EditAutoSwitchAppsCommand);
 
     /// <summary>Runs <paramref name="pick"/>'s command for the preset the clicked menu item belongs to.
     /// The item inherits its row's <see cref="PresetInfo"/> as DataContext, which is what names the preset;

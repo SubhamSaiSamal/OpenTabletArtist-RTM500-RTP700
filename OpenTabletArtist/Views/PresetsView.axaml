@@ -57,6 +57,11 @@
                 <CheckBox Content="Sort by name" IsChecked="{Binding SortByName}" Margin="0,6,0,0"
                           IsVisible="{Binding HasPresets}"
                           ToolTip.Tip="List presets alphabetically instead of newest first" />
+                <!-- The master switch for per-app switching. The links themselves are per preset, in each
+                     row's "…" menu; with this off they are kept and ignored. -->
+                <CheckBox Content="Switch presets with the focused app" IsChecked="{Binding AutoSwitchEnabled}"
+                          Margin="0,2,0,0" IsVisible="{Binding AutoSwitchSupported}"
+                          ToolTip.Tip="Load a preset on its own when an application linked to it comes to the front. Link applications from a preset's … menu." />
             </StackPanel>
 
             <WrapPanel Grid.Column="1" VerticalAlignment="Center">
@@ -89,6 +94,17 @@
                                 <TextBlock Text="{Binding LastModified}"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="0,2,0,0" />
+                                <!-- The applications this preset loads for on its own, when it has any. -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,3,0,0"
+                                            IsVisible="{Binding HasAutoSwitchApps}"
+                                            ToolTip.Tip="Loads on its own when one of these applications comes to the front">
+                                    <PathIcon Data="{StaticResource IconApplication}" Width="12" Height="12"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource AccentBrush}" />
+                                    <TextBlock Text="{Binding AutoSwitchApps}" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
                             </StackPanel>
 
                             <WrapPanel Grid.Column="1" VerticalAlignment="Center">
@@ -117,6 +133,7 @@
                                                       Click="OnUpdatePreset" />
                                             <MenuItem Header="Duplicate" Click="OnDuplicatePreset" />
                                             <MenuItem Header="Rename…" Click="OnRenamePreset" />
+                                            <MenuItem Header="Auto-switch apps…" Click="OnAutoSwitchApps" />
                                             <Separator />
                                             <MenuItem Header="Delete" Click="OnDeletePreset"
                                                       Foreground="{DynamicResource ErrorBrush}" />
@@ -145,6 +162,10 @@
             <StackPanel Spacing="10">
                 <TextBlock TextWrapping="Wrap"
                            Text="A preset is a named copy of OpenTabletDriver's whole configuration — every tablet you have set up, with its area, mapping, pen settings and filters, saved together in one file." />
+                <!-- Shown with the rest of the explanation, since it changes what Load means: with per-app
+                     switching on, a preset can load without anyone pressing anything. -->
+                <TextBlock TextWrapping="Wrap" IsVisible="{Binding AutoSwitchSupported}"
+                           Text="A preset can load on its own. Link it to an application from its … menu, switch on “Switch presets with the focused app”, and it loads whenever that application comes to the front. An automatic load never discards unsaved changes: it is skipped until you save or discard them." />
             </StackPanel>
         </c:Section>
     </WrapPanel>

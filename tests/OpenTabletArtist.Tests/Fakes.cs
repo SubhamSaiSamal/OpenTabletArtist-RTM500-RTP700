@@ -397,6 +397,7 @@ internal sealed class FakeConnectionState : IConnectionState
 internal sealed class FakeSettingsCoordinator : ISettingsCoordinator
 {
     public Settings? CurrentSettings { get; set; }
+    public bool HasUnsavedChanges { get; set; }
     public Settings? Applied { get; private set; }
     public int ApplyCalls { get; private set; }
     public int RestoreCalls { get; private set; }
@@ -428,4 +429,50 @@ internal sealed class FakeSettingsCoordinator : ISettingsCoordinator
         RestoreCalls++;
         return Task.FromResult(RestoreResult);
     }
+}
+
+/// <summary>Per-app preset switching with its rules held in memory.</summary>
+internal sealed class FakeAppAutoSwitch : IAppAutoSwitch
+{
+    public Dictionary<string, List<string>> Rules { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool IsSupported { get; set; } = true;
+    public bool Enabled { get; set; }
+    public string? LastOtherApp { get; set; }
+    public IReadOnlyList<string> AppsFor(string preset) =>
+        Rules.TryGetValue(preset, out var apps) ? apps : [];
+    public void SetApps(string preset, IEnumerable<string> apps)
+    {
+        var list = new List<string>(apps);
+        if (list.Count == 0) Rules.Remove(preset);
+        else Rules[preset] = list;
+    }
+    public void RenamePreset(string oldName, string newName)
+    {
+        if (!Rules.Remove(oldName, out var apps)) return;
+        Rules[newName] = apps;
+    }
+    public void RemovePreset(string preset) => Rules.Remove(preset);
+}
+
+/// <summary>The "cycle touch strip mode" shortcut without a hotkey service behind it.</summary>
+internal sealed class FakeTouchStripCycle : ITouchStripCycle
+{
+    public HotkeyChord? Chord { get; set; }
+    /// <summary>What <see cref="EnsureShortcut"/> assigns when there is no chord. Null = nothing could be registered.</summary>
+    public HotkeyChord? Default { get; set; }
+    /// <summary>What the artist picks in <see cref="AssignShortcutAsync"/>. Null = cancelled.</summary>
+    public HotkeyChord? Picked { get; set; }
+    public event Action? Changed;
+
+    public Task<HotkeyChord?> AssignShortcutAsync()
+    {
+        if (Picked != null) { Chord = Picked; Changed?.Invoke(); }
+        return Task.FromResult(Chord);
+    }
+    public HotkeyChord? EnsureShortcut()
+    {
+        if (Chord == null && Default != null) { Chord = Default; Changed?.Invoke(); }
+        return Chord;
+    }
+    public void ClearShortcut() { Chord = null; Changed?.Invoke(); }
 }

@@ -42,6 +42,7 @@ public class PresetLoadRaceTests
     private sealed class Coordinator(SettingsWorkspace workspace) : ISettingsCoordinator
     {
         public Settings? CurrentSettings => workspace.Current;
+        public bool HasUnsavedChanges => workspace.HasUnsavedChanges;
         public Task<SettingsApplyOutcome> ApplySettingsAsync(Settings settings) => workspace.ApplyAsync(settings);
         public Task<SettingsApplyOutcome> ApplyLoadedSettingsAsync(Settings settings) => workspace.ApplyLoadedAsync(settings);
         public Task<bool> WouldChangeLoadedAsync(Settings settings) => workspace.WouldChangeLoadedAsync(settings);

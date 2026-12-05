@@ -57,11 +57,12 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 | **Touch strip (1–8), express keys & presets** | **Works** | **Works** | **Works** *(tablet bindings/presets; virtual pointer/click requires Accessibility grant)* |
 | **Scribble tester (`Absolute` & `Relative`)** | **Works** | **Works** | **Works** |
 | **Tray / menu-bar icon (`AppTray`)** | **Works** | **Works** *(GNOME needs AppIndicator extension)* | **Works** *(menu-bar item)* |
-| **Auto-run at login (`Settings → System`)** | **Works** (`HKCU\...\Run`, `--background`) | **Works** (`~/.config/autostart/OpenTabletArtist.desktop`, `--background`) | **Not supported** (`Settings → System` hidden; no LaunchAgent) |
-| **App menu / Start Menu entry** | **Works** (Start Menu `.lnk`) | **Works** (`~/.local/share/applications/` & system `.desktop`) | Drag `.app` to `/Applications` (`System` tab hidden) |
-| **Single-instance focus guard** | **Works** (named `Mutex` + `EventWaitHandle`) | **Works** (lock file + Unix socket) | **No-op** (each launch starts a new instance) |
-| **Global hotkeys (`Settings → Hotkeys`)** | **Works** (Win32 `RegisterHotKey`) | **No-op** (chords do not register off-Windows) | **No-op** (chords do not register off-Windows) |
-| **System clipboard (`Copy` buttons)** | **Works** (Win32 `CF_DIB` / `CF_UNICODETEXT`) | **Works** (`wl-copy` / `xclip` / `xsel`) | **No-op** (`ClipboardText` / `ClipboardImage` return `false`) |
+| **Auto-run at login (`Settings → System`)** | **Works** (`HKCU\...\Run`, `--background`) | **Works** (`~/.config/autostart/OpenTabletArtist.desktop`, `--background`) | **Works** (LaunchAgent `~/Library/LaunchAgents/com.thesevenpens.opentabletartist.autostart.plist`, `--background`) |
+| **App menu / Start Menu entry** | **Works** (Start Menu `.lnk`) | **Works** (`~/.local/share/applications/` & system `.desktop`) | Drag `.app` to `/Applications` (no shortcut option needed) |
+| **Single-instance focus guard** | **Works** (named `Mutex` + `EventWaitHandle`) | **Works** (lock file + Unix socket) | **Works** (lock file + Unix socket in the per-user temp dir; covers `open -n` and direct launches of the binary) |
+| **Global hotkeys (`Settings → Hotkeys`)** | **Works** (Win32 `RegisterHotKey`) | **X11:** `XGrabKey` on the root window *(new; not yet verified on a live X11 desktop)*. **Wayland:** fires only while an XWayland app has focus (the page says so) | **Works** (Carbon `RegisterEventHotKey`; no Accessibility grant needed) *(registration verified; new)* |
+| **System clipboard (`Copy` buttons)** | **Works** (Win32 `CF_DIB` / `CF_UNICODETEXT`) | **Works** (`wl-copy` / `xclip` / `xsel`) | **Works** (`pbcopy` for text, `NSPasteboard` PNG for images) |
+| **Per-app preset auto-switch (`Presets`)** | **Works** (`GetForegroundWindow`) | **X11:** `_NET_ACTIVE_WINDOW` *(new; not yet verified on a live X11 desktop)*. **Wayland:** sees XWayland apps only | **Works** (`NSWorkspace.frontmostApplication`; no extra permission) |
 | **Health checks & OS permissions** | VMulti, Windows Ink, driver conflicts, elevation | `udev` rules, `/dev/hidraw*`, `uinput`, tray host, driver conflicts | **Input Monitoring** prompt; user grants **Input Monitoring** & **Accessibility** |
 | **Signing / first-launch UX** | Unsigned `.zip` | Unsigned `.deb` / `.rpm` / `.tar.gz` | Ad-hoc signed (`codesign`); first launch needs `xattr -cr` or Right-click → **Open** |
 
@@ -70,6 +71,7 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 ### Tablet Configuration (`Tablet`)
 - **About & Active Area Diagram:** View detected tablet specifications, active area bounds, and raw profile JSON.
 - **Mapping & Display Switching:** Interactive monitor selector, aspect-locked display mapping, clipping/limiting controls, and quick monitor switching from the system tray.
+- **Left-handed mode (`Mapping`):** one switch turns the active area 180° (an off-centre area moves to the opposite corner) and, each optional, reverses the express-key order (`B1..Bn`) and swaps the touch strip's **Slide Up** / **Slide Down**. Switching it off undoes exactly what switching it on did.
 - **Calibration:** Visual corner-based active area calibration workflow.
 - **Express Keys (`Buttons`):**
   - Live express-key highlight on press so you can identify physical buttons immediately.
@@ -79,6 +81,7 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
   - Visual **1–8** step live touch-strip gauge (`Huion RTM-500`, `Huion RTP-700`, and relative wheel tablets) showing active contact position in real time.
   - Individual clockwise/counter-clockwise, step threshold (`1°–180°`), wheel button bindings, and **1× / 2× / 3× / 0.5×** speed chips.
   - Per-app wheel pairs and single actions (`Zoom`, `Brush Size`, `Rotate Canvas`, `Opacity`, `Layers`, `Frames`, `History`, `Scroll`, etc.), plus mouse-click fallback (`Left`, `Right`, `Middle`, `Backward`, `Forward`) under `LinuxArtistMode` and `WinInkAbsoluteMode`.
+  - **Mode cycling** (like a Wacom Touch Ring): a global shortcut steps the strip through the modes you tick (by default the app's first three, e.g. `Brush Size → Canvas Zoom → Rotate Canvas`) and shows the new mode in a toast. **Put on a button** binds an express key or pen button to that shortcut in one click.
 
 ### Pen Controls (`Pen`)
 - **Basics:**
@@ -87,6 +90,12 @@ Download the latest release from [GitHub Releases](https://github.com/somewhat69
 - **Pressure:** Interactive Bézier pressure curve editor and pressure smoothing powered by the bundled `OpenTabletArtist.Dynamics` filter plugin.
 - **Tilt:** Enable/disable tilt output and view live tilt visualization.
 - **Buttons:** Configure pen barrel buttons with **1-click per-app quick presets** (such as Krita `Erase + Color Selector`), auto-scoped to the pen's actual button count (`B1–B2` or `B1–B3`).
+
+### Presets, Hotkeys & Updates (`Presets` / `Settings → Hotkeys` / `About`)
+- **Per-app preset auto-switch (off by default):** link a preset to one or more applications (**Auto-switch apps…** on a preset's menu, e.g. `krita, Photoshop`) and tick **Switch presets with the focused app**. The preset loads when that application comes to the front. A small pill names the preset as it loads. An automatic load never asks a question: if you have unsaved changes it is skipped and the pill says so.
+- **Global hotkeys on Windows, macOS and Linux (X11):** per-preset shortcuts, **Move to next display**, and **Cycle touch strip mode**.
+- **On-screen HUD (off by default):** a small pill names tablet actions as they happen (express keys or touch strip switched on/off, pressure/tilt toggled, left-handed mode). **Include express key presses** is a separate switch because it keeps the driver's report stream on while enabled.
+- **Update check:** **Check for updates** on the About page asks GitHub for the latest release when pressed. **Check for updates when OpenTabletArtist starts** is opt-in and runs at most once a day; nothing is downloaded or installed automatically.
 
 ### Scribble Live Tester (`Scribble`)
 - Real-time canvas fed by the daemon's report stream in **both Normal (Absolute) and Mouse-like (Relative) modes** (in Relative mode, pairs your live OS pointer position on the canvas with processed driver pressure and tilt).

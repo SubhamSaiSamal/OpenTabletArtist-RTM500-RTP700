@@ -48,11 +48,11 @@ public partial class SettingsViewModel : ObservableObject
     {
         _hotkeys = hotkeys;
         // The "System" pivot holds each OS's own integration capabilities: Startup + Shortcut on
-        // Windows, and Startup (XDG autostart) + Application menu entry (.desktop) on Linux. macOS
-        // has no equivalent yet, so the pivot is hidden there (see TabAppliesToOs).
-        object system = OperatingSystem.IsWindows()
-            ? new CompositeSectionViewModel(startup, shortcut)
-            : new CompositeSectionViewModel(startup, desktopEntry);
+        // Windows, Startup (XDG autostart) + Application menu entry (.desktop) on Linux, and Startup
+        // alone (a LaunchAgent) on macOS, where the Applications folder is the application menu.
+        object system = OperatingSystem.IsWindows() ? new CompositeSectionViewModel(startup, shortcut)
+            : OperatingSystem.IsLinux() ? new CompositeSectionViewModel(startup, desktopEntry)
+            : new CompositeSectionViewModel(startup);
 
         // Both drivers the app manages, side by side: what is wrong with the machine's existing drivers on
         // the left, the virtual pen driver OTD needs on the right. VMulti had its own ADVANCED pivot until
@@ -78,14 +78,13 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>Whether a SETTINGS pivot applies on the given OS. The <b>System</b> pivot holds OS-specific
     /// integration capabilities — the Windows pages (Startup Run key + Shortcut .lnk) on Windows, the
-    /// application-menu-entry card on Linux — so it shows on both but is hidden on macOS, which has no
-    /// equivalent yet. <b>Drivers</b> is Windows-only: the conflicting drivers it finds and the cleanup tool
+    /// application-menu-entry card on Linux, the login item on macOS — so it shows on all three.
+    /// <b>Drivers</b> is Windows-only: the conflicting drivers it finds and the cleanup tool
     /// it runs are both Windows things, and it inherits that from the Driver Cleanup page it holds, which was
     /// Windows-only inside System. Every other pivot is cross-platform. Pure (OS passed in, not checked
     /// inline) so it's unit-testable — matching <see cref="AdvancedViewModel.RailTabAppliesToOs"/>.</summary>
     public static bool TabAppliesToOs(SettingsTab tab, bool isWindows, bool isLinux) => tab switch
     {
-        SettingsTab.System => isWindows || isLinux,
         SettingsTab.Drivers => isWindows,
         _ => true,
     };

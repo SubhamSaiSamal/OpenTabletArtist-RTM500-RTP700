@@ -110,7 +110,9 @@ public class HotkeysViewModelTests
     [Fact]
     public void TheMonitorRow_NamesTheBackwardsShortcut()
     {
-        Assert.Equal("Moves the active tablet's area to the next monitor, wrapping around. Ctrl+Alt+Shift+M goes back.",
+        // The chord is spelled as this OS prints it (Alt is "Option" on a Mac), so ask the chord.
+        var back = new HotkeyChord(KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Shift, Key.M).Display;
+        Assert.Equal($"Moves the active tablet's area to the next monitor, wrapping around. {back} goes back.",
             HotkeysViewModel.MonitorRowDetail(new HotkeyChord(KeyModifiers.Control | KeyModifiers.Alt, Key.M)));
         // No chord yet, or one that already holds Shift: there is no backwards shortcut to name.
         Assert.DoesNotContain("goes back", HotkeysViewModel.MonitorRowDetail(null));

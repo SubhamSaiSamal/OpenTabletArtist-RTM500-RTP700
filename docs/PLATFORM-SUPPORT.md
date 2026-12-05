@@ -10,10 +10,11 @@
 | **Touch strip (1–8), express keys & presets** | **Works** | **Works** | **Works** *(tablet bindings/presets; virtual pointer/click requires Accessibility grant)* |
 | **Scribble tester (`Absolute` & `Relative`)** | **Works** | **Works** | **Works** |
 | **Tray / menu-bar icon (`AppTray`)** | **Works** | **Works** *(GNOME needs AppIndicator extension)* | **Works** *(menu-bar item)* |
-| **Auto-run at login (`Settings → System`)** | **Works** (`HKCU\...\Run`, `--background`) | **Works** (`~/.config/autostart/OpenTabletArtist.desktop`, `--background`) | **Not supported** (`Settings → System` hidden; no LaunchAgent) |
-| **App menu / Start Menu entry** | **Works** (Start Menu `.lnk`) | **Works** (`~/.local/share/applications/` & system `.desktop`) | Drag `.app` to `/Applications` (`System` tab hidden) |
-| **Single-instance focus guard** | **Works** (named `Mutex` + `EventWaitHandle`) | **Works** (lock file + Unix socket) | **No-op** (each launch starts a new instance) |
-| **Global hotkeys (`Settings → Hotkeys`)** | **Works** (Win32 `RegisterHotKey`) | **No-op** (chords do not register off-Windows) | **No-op** (chords do not register off-Windows) |
-| **System clipboard (`Copy` buttons)** | **Works** (Win32 `CF_DIB` / `CF_UNICODETEXT`) | **Works** (`wl-copy` / `xclip` / `xsel`) | **No-op** (`ClipboardText` / `ClipboardImage` return `false`) |
+| **Auto-run at login (`Settings → System`)** | **Works** (`HKCU\...\Run`, `--background`) | **Works** (`~/.config/autostart/OpenTabletArtist.desktop`, `--background`) | **Works** (LaunchAgent `~/Library/LaunchAgents/com.thesevenpens.opentabletartist.autostart.plist`, `--background`) |
+| **App menu / Start Menu entry** | **Works** (Start Menu `.lnk`) | **Works** (`~/.local/share/applications/` & system `.desktop`) | Drag `.app` to `/Applications` (no shortcut option needed) |
+| **Single-instance focus guard** | **Works** (named `Mutex` + `EventWaitHandle`) | **Works** (lock file + Unix socket) | **Works** (lock file + Unix socket in the per-user temp dir; covers `open -n` and direct launches of the binary) |
+| **Global hotkeys (`Settings → Hotkeys`)** | **Works** (Win32 `RegisterHotKey`) | **X11:** `XGrabKey` on the root window *(new; not yet verified on a live X11 desktop)*. **Wayland:** fires only while an XWayland app has focus (the page says so) | **Works** (Carbon `RegisterEventHotKey`; no Accessibility grant needed) *(registration verified; new)* |
+| **System clipboard (`Copy` buttons)** | **Works** (Win32 `CF_DIB` / `CF_UNICODETEXT`) | **Works** (`wl-copy` / `xclip` / `xsel`) | **Works** (`pbcopy` for text, `NSPasteboard` PNG for images) |
+| **Per-app preset auto-switch (`Presets`)** | **Works** (`GetForegroundWindow`) | **X11:** `_NET_ACTIVE_WINDOW` *(new; not yet verified on a live X11 desktop)*. **Wayland:** sees XWayland apps only | **Works** (`NSWorkspace.frontmostApplication`; no extra permission) |
 | **Health checks & OS permissions** | VMulti, Windows Ink, driver conflicts, elevation | `udev` rules, `/dev/hidraw*`, `uinput`, tray host, driver conflicts | **Input Monitoring** prompt; user grants **Input Monitoring** & **Accessibility** |
 | **Signing / first-launch UX** | Unsigned `.zip` | Unsigned `.deb` / `.rpm` / `.tar.gz` | Ad-hoc signed (`codesign`); first launch needs `xattr -cr` or Right-click → **Open** |

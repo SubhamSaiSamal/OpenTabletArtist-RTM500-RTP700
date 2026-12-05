@@ -14,6 +14,12 @@ namespace OpenTabletArtist.Helpers;
 /// non-activating tool window so it appears over whatever app the user is drawing in and never steals
 /// keyboard focus mid-stroke. Auto-dismisses after a moment with a fade. Only one is on screen at a time
 /// — a rapid second switch replaces the first. UI-thread only.
+/// <para>
+/// It has two looks. <see cref="Show"/> is the card: a deliberate change of state the artist asked for by
+/// name (a preset loaded, a display switched). <see cref="ShowPill"/> is the HUD pill: smaller, quieter and
+/// shorter-lived, for the running commentary of tablet actions (an express key pressed, a group of buttons
+/// switched off), which would be noise at card size.
+/// </para>
 /// </summary>
 public static class ProfileToast
 {
@@ -21,13 +27,23 @@ public static class ProfileToast
     private static DispatcherTimer? _timer;
 
     private static readonly TimeSpan Linger = TimeSpan.FromMilliseconds(1900);
+    private static readonly TimeSpan PillLinger = TimeSpan.FromMilliseconds(1000);
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(200);
 
     /// <summary>Show a toast with the given message (e.g. «Switched to "Portrait"»). <paramref name="iconKey"/>
     /// is the resource key of the leading PathIcon geometry (see Themes/Icons.axaml) — the default
     /// "IconKeyboard" marks a hotkey-driven switch; callers pass a different key for other triggers
     /// (e.g. "IconApplication" for an automatic per-app switch). Call on the UI thread.</summary>
-    public static void Show(string message, string iconKey = "IconKeyboard")
+    public static void Show(string message, string iconKey = "IconKeyboard") =>
+        Present(message, iconKey, pill: false);
+
+    /// <summary>Show the compact HUD pill: one line of small text, a muted icon, gone in a second. Same
+    /// window rules as <see cref="Show"/> (topmost, never takes focus, one at a time). Call on the UI
+    /// thread.</summary>
+    public static void ShowPill(string message, string iconKey = "IconButtonPointer") =>
+        Present(message, iconKey, pill: true);
+
+    private static void Present(string message, string iconKey, bool pill)
     {
         Dismiss();
 
@@ -36,22 +52,29 @@ public static class ProfileToast
         // over anything — light drawing canvas, browser, or the pink Sakura backdrop.
         var accent = Brush("AccentBrush", Color.FromRgb(0x8F, 0xA6, 0xFF));
 
+        // The pill drops what makes the card a card: no accent outline, a hairline in its place, a
+        // fully-rounded end, and a slightly see-through fill so it sits on the canvas instead of over it.
+        var ink = new SolidColorBrush(Color.FromRgb(0xF4, 0xF5, 0xFA));
         var card = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x22, 0x24, 0x30)),
-            BorderBrush = accent,
-            BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(18, 13),
+            Background = new SolidColorBrush(pill
+                ? Color.FromArgb(0xE0, 0x22, 0x24, 0x30)
+                : Color.FromRgb(0x22, 0x24, 0x30)),
+            BorderBrush = pill ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) : accent,
+            BorderThickness = new Thickness(pill ? 1 : 1.5),
+            CornerRadius = new CornerRadius(pill ? 999 : 12),
+            Padding = pill ? new Thickness(14, 7) : new Thickness(18, 13),
             Opacity = 0,
             BoxShadow = new BoxShadows(new BoxShadow
             {
-                Blur = 22, OffsetY = 5, Color = Color.FromArgb(0x66, 0, 0, 0),
+                Blur = pill ? 12 : 22,
+                OffsetY = pill ? 3 : 5,
+                Color = Color.FromArgb(pill ? (byte)0x44 : (byte)0x66, 0, 0, 0),
             }),
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 12,
+                Spacing = pill ? 8 : 12,
                 VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
@@ -59,17 +82,17 @@ public static class ProfileToast
                     {
                         // IconKeyboard for a hotkey switch; a different key marks another trigger (#551).
                         Data = Geometry(iconKey),
-                        Width = 22,
-                        Height = 22,
+                        Width = pill ? 14 : 22,
+                        Height = pill ? 14 : 22,
                         Foreground = accent,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
                     new TextBlock
                     {
                         Text = message,
-                        FontSize = 14,
-                        FontWeight = FontWeight.SemiBold,
-                        Foreground = new SolidColorBrush(Color.FromRgb(0xF4, 0xF5, 0xFA)),
+                        FontSize = pill ? 12.5 : 14,
+                        FontWeight = pill ? FontWeight.Medium : FontWeight.SemiBold,
+                        Foreground = ink,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
                 },
@@ -100,14 +123,15 @@ public static class ProfileToast
         PositionBottomCenter(window);
         // Avalonia's Topmost isn't reliably applied to a never-activated (ShowActivated=false) window, so
         // it can end up below the foreground app. Assert HWND_TOPMOST natively as the last step — with
-        // NOACTIVATE so it floats above other apps without stealing focus mid-stroke. Windows-only app.
+        // NOACTIVATE so it floats above other apps without stealing focus mid-stroke. Windows only;
+        // elsewhere Topmost is all there is to ask for.
         ForceTopmost(window);
 
         // Fade in once the window is laid out, then schedule the fade-out + close.
         Dispatcher.UIThread.Post(() => { if (_current == window) card.Opacity = 1; },
             DispatcherPriority.Loaded);
 
-        _timer = new DispatcherTimer { Interval = Linger };
+        _timer = new DispatcherTimer { Interval = pill ? PillLinger : Linger };
         _timer.Tick += (_, _) =>
         {
             _timer?.Stop();
@@ -172,6 +196,7 @@ public static class ProfileToast
 
     private static void ForceTopmost(Window window)
     {
+        if (!OperatingSystem.IsWindows()) return;
         var handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         if (handle == IntPtr.Zero) return;
         try

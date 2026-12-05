@@ -135,6 +135,11 @@ This writes a standard XDG Autostart entry at `$XDG_CONFIG_HOME/autostart/OpenTa
 - To open the window later, click the system-tray icon or launch `OpenTabletArtist` again (the single-instance guard focuses the running window).
 - On bare window managers without an XDG autostart daemon (`dwm`, minimal `i3` without `dex`), add `opentabletartist --background &` (or `/path/to/OpenTabletArtist --background &`) to your WM startup script.
 
+### Global hotkeys and per-app preset switching
+
+- **X11 sessions:** shortcuts set under **Settings → Hotkeys** are taken system-wide with `XGrabKey`, and **Presets → Switch presets with the focused app** reads the focused window from the window manager (`_NET_ACTIVE_WINDOW`). Application names match the process name or the window class, so `krita` matches `org.kde.krita`.
+- **Wayland sessions:** Wayland does not let an application take a key system-wide or see which window has focus. Both features therefore work only while an X11 (XWayland) application has focus; the Hotkeys page shows a note saying so. For a shortcut that must work everywhere, bind it in your desktop's own keyboard settings instead.
+
 ---
 
 ## 4. App Menu & Desktop Entry

@@ -36,6 +36,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly ProfileHotkeyManager _profileHotkeys;
     private readonly MonitorCycleService _monitorCycle;
     private readonly MonitorCycleHotkeys _monitorHotkeys;
+    private readonly TouchStripModeService _touchStripModes;
+    private readonly ActionHotkey _touchStripHotkey;
+    private readonly TouchStripCycleController _touchStripCycle;
+    private readonly AppAutoSwitchService _autoSwitch;
+    private readonly ExpressKeyHud _expressKeyHud;
 
     // Guard against re-entrant Activate/Deactivate calls and idempotent Dispose on tray-only quit.
     private bool _windowActive = true;
@@ -52,6 +57,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Monitor-cycle switch events (#89) — the shell subscribes to show a toast on cycle.</summary>
     public MonitorCycleService MonitorCycle => _monitorCycle;
+
+    /// <summary>Steps the touch strip's mode; the app shows a toast when it does.</summary>
+    public TouchStripModeService TouchStripModes => _touchStripModes;
 
     /// <summary>
     /// Settles settings work already in flight and closes the session, for an exit that can wait (#828).
@@ -238,13 +246,34 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _monitorHotkeys = new MonitorCycleHotkeys(_globalHotkeys, _monitorCycle);
         // The monitor hotkey also holds its Shift variant; a preset given that chord takes it over.
         _profileHotkeys.ChordClaimed = _monitorHotkeys.ReleaseBackChordIfClaimed;
+
+        // Touch-strip mode cycling: a third user of the shared hotkey service. The same give-way rule
+        // applies to its chord, and it is set before the persisted chord is registered.
+        _touchStripModes = new TouchStripModeService(_session, _session);
+        _touchStripHotkey = new ActionHotkey(_globalHotkeys, "CycleTouchStrip",
+            () => _ = _touchStripModes.CycleAsync())
+        {
+            ChordClaimed = _monitorHotkeys.ReleaseBackChordIfClaimed,
+        };
+        _touchStripHotkey.RegisterPersisted();
+        _touchStripCycle = new TouchStripCycleController(_touchStripHotkey, dialogs);
+
+        // Per-app preset switching: watches the focused application only while it is switched on.
+        _autoSwitch = new AppAutoSwitchService(new ForegroundAppWatcher(), _profileSwitch, _session,
+            () => _session.PresetDirectory);
+
+        // The optional HUD's express-key listener: holds the driver's report stream only while the HUD
+        // and its express-key option are both on.
+        _expressKeyHud = new ExpressKeyHud(_session.Daemon, _session, _session, _session);
         // Page VMs depend on the session through its role interfaces and on IDialogService,
         // and self-subscribe to the session's data load / connection state.
         DriverCleanup = new DriverCleanupViewModel(dialogs, _conflicts);
         Configs = new CustomTabletConfigsViewModel(dialogs,
             new ConfigurationsDirectoryProvider(() => _session.ConfigurationDirectory));
-        Presets = new PresetsViewModel(_presetStore, _session, _session, dialogs, _profileHotkeys, _profileSwitch);
-        Hotkeys = new HotkeysViewModel(_profileHotkeys, _monitorHotkeys, dialogs, _session);
+        Presets = new PresetsViewModel(_presetStore, _session, _session, dialogs, _profileHotkeys, _profileSwitch,
+            _autoSwitch);
+        Hotkeys = new HotkeysViewModel(_profileHotkeys, _monitorHotkeys, dialogs, _session, _touchStripCycle,
+            _globalHotkeys.Availability);
         Diagnostics = new DiagnosticsViewModel(_session.Daemon, _session, _session);
         WindowsInk = new WindowsInkViewModel(_session, dialogs, _health);
         VMulti = new VMultiViewModel(dialogs, _health);
@@ -419,6 +448,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             vm = _dialogs.CreateTabletDetail(name, () => ForgetTabletByNameAsync(name),
                 () => OpenAdvancedTab(AdvancedTab.CustomTabletConfigs));
             if (vm == null) return null;
+            vm.TouchStripCycle = _touchStripCycle; // the Touch Strip tab's mode-cycling section
             _tabletDetails[name] = vm;
         }
         vm.ShowHeader = false;
@@ -740,6 +770,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         DriverCleanup.Dispose();
         _conflicts.Dispose();
         _health.Dispose();        // unsubscribes from DataLoaded + connection changes
+        _expressKeyHud.Dispose();  // releases the report stream if the HUD was holding it
+        _autoSwitch.Dispose();     // stops the focused-application poll
+        _touchStripHotkey.Dispose(); // drops its registration + event hook
         _profileHotkeys.Dispose(); // drops its registrations + event hook (shared service, not disposed here)
         _monitorHotkeys.Dispose(); // drops its registration + event hook
         _globalHotkeys.Dispose();  // destroys the shared message-only hotkey window
@@ -783,4 +816,10 @@ public record ConfigurationItem(string Name, string FileName, string Path, strin
 /// </summary>
 /// <param name="IsLastLoaded">This is the preset most recently loaded in this session (from the page, the
 /// tray or a hotkey). "Last loaded" rather than "active": the settings may have been changed since.</param>
-public record PresetInfo(string Name, string Path, string Content, string LastModified, bool IsLastLoaded = false);
+/// <param name="AutoSwitchApps">The applications this preset loads for on its own, as shown on its row
+/// ("krita, Photoshop"). Empty when it is not linked to any.</param>
+public record PresetInfo(string Name, string Path, string Content, string LastModified, bool IsLastLoaded = false,
+    string AutoSwitchApps = "")
+{
+    public bool HasAutoSwitchApps => AutoSwitchApps.Length > 0;
+}

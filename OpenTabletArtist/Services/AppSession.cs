@@ -157,6 +157,9 @@ public interface ISettingsCoordinator
     /// document untrue.</summary>
     SettingsStamp Stamp { get; }
 
+    /// <summary>Live settings differ from the last observed saved file, or an edit hasn't settled.</summary>
+    bool HasUnsavedChanges { get; }
+
     Settings? CurrentSettings { get; }
     Task<SettingsApplyOutcome> ApplySettingsAsync(Settings settings);
 

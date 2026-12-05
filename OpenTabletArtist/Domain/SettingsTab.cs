@@ -2,8 +2,8 @@ namespace OpenTabletArtist.Domain;
 
 /// <summary>Pivots of the SETTINGS tabbed page — OpenTabletArtist's own preferences (Zune Phase 2 merges).
 /// <b>Theme</b> and <b>Developer</b> show as "THEME" and "DEV". <b>System</b> holds OS-specific integration
-/// capabilities — Startup + Shortcut on Windows, the application-menu-entry (.desktop) card on Linux — so it
-/// shows on both and is hidden only on macOS; <b>Drivers</b> is Windows-only, since cleaning up a
+/// capabilities — Startup + Shortcut on Windows, the application-menu-entry (.desktop) card on Linux, the
+/// login item on macOS — so it shows on all three; <b>Drivers</b> is Windows-only, since cleaning up a
 /// manufacturer tablet driver is a Windows problem. Deep-links to a
 /// merged-away page target its containing pivot. See docs/design/ux-terminology.md and zune-redesign.md.</summary>
 public enum SettingsTab

@@ -178,7 +178,7 @@ public class ViewBindingTests
     public void StartupView_BindsCleanly_OnCurrentPlatform()
     {
         var vm = new StartupViewModel();
-        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
         {
             Assert.True(vm.StartupSupported);
         }

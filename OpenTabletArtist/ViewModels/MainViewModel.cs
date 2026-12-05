@@ -822,4 +822,6 @@ public record PresetInfo(string Name, string Path, string Content, string LastMo
     string AutoSwitchApps = "")
 {
     public bool HasAutoSwitchApps => AutoSwitchApps.Length > 0;
+    public IReadOnlyList<string> AutoSwitchAppNames =>
+        HasAutoSwitchApps ? AppAutoSwitchRules.ParseList(AutoSwitchApps) : [];
 }

@@ -222,6 +222,7 @@
                                         <Button Theme="{StaticResource PresetButton}"
                                                 Classes.selected="{Binding IsSelected}"
                                                 Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                                ctrl:ButtonIcon.Data="{Binding Key, Converter={x:Static conv:AppIconConverter.Instance}}"
                                                 Content="{Binding Name}"
                                                 FontWeight="SemiBold"
                                                 FontSize="{DynamicResource TypeCaptionSize}"

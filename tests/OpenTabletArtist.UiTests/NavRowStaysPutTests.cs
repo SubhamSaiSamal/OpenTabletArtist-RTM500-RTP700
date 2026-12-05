@@ -44,7 +44,11 @@ public class NavRowStaysPutTests
     [AvaloniaFact]
     public void NavRow_WrapsWordmarks_InsteadOfClippingSwitcher_AtMinimumWidth()
     {
-        var wordmarks = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+        var wordmarks = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        };
         foreach (var label in new[] { "Home", "Tablet", "Pen", "Scribble", "Settings", "Advanced", "Health" })
         {
             wordmarks.Children.Add(new NavTab

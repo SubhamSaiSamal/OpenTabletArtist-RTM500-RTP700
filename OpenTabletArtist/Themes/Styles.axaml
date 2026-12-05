@@ -610,10 +610,19 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="0"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <Grid ColumnDefinitions="Auto,*"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <PathIcon Grid.Column="0" Width="13" Height="13" VerticalAlignment="Center"
+                                      Margin="0,0,6,0"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Data="{Binding (oc:ButtonIcon.Data), RelativeSource={RelativeSource TemplatedParent}}"
+                                      IsVisible="{Binding (oc:ButtonIcon.Data), RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ac:ObjectConverters.IsNotNull}}" />
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Grid>
                     </Border>
                 </ControlTemplate>
             </Setter>

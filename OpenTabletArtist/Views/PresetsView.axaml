@@ -1,7 +1,8 @@
 <UserControl x:Class="OpenTabletArtist.Views.PresetsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:OpenTabletArtist.Controls">
+             xmlns:c="using:OpenTabletArtist.Controls"
+             xmlns:conv="using:OpenTabletArtist.Converters">
 
     <UserControl.Styles>
         <!-- The "Last loaded" marker on a row: the Scribble page's dynamics chip, so a status chip reads the
@@ -98,9 +99,21 @@
                                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,3,0,0"
                                             IsVisible="{Binding HasAutoSwitchApps}"
                                             ToolTip.Tip="Loads on its own when one of these applications comes to the front">
-                                    <PathIcon Data="{StaticResource IconApplication}" Width="12" Height="12"
-                                              VerticalAlignment="Center"
-                                              Foreground="{DynamicResource AccentBrush}" />
+                                    <ItemsControl ItemsSource="{Binding AutoSwitchAppNames}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <PathIcon Width="12" Height="12" VerticalAlignment="Center"
+                                                          Foreground="{DynamicResource AccentBrush}"
+                                                          Data="{Binding Converter={x:Static conv:AppIconConverter.Instance}}"
+                                                          ToolTip.Tip="{Binding}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                     <TextBlock Text="{Binding AutoSwitchApps}" TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextSecondaryBrush}" />

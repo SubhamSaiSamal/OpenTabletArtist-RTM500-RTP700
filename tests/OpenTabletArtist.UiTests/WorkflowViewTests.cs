@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -7,9 +8,11 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenTabletArtist.Controls;
+using OpenTabletArtist.Converters;
 using OpenTabletArtist.Domain;
 using OpenTabletArtist.Services;
 using OpenTabletArtist.Tests;
@@ -81,6 +84,11 @@ public class WorkflowViewTests
             errors.AssertNone(nameof(PresetsView));
 
             Assert.Contains("krita, Clip Studio Paint", VisibleText(view));
+            var appIcons = view.GetVisualDescendants().OfType<PathIcon>()
+                .Where(p => p.IsEffectivelyVisible && p.DataContext is "krita" or "Clip Studio Paint")
+                .ToList();
+            Assert.Equal(2, appIcons.Count);
+            Assert.All(appIcons, p => Assert.NotNull(p.Data));
             var toggle = view.GetVisualDescendants().OfType<CheckBox>()
                 .Single(c => Equals(c.Content, "Switch presets with the focused app"));
             Assert.True(toggle.IsEffectivelyVisible);
@@ -301,5 +309,124 @@ public class WorkflowViewTests
 
         Assert.DoesNotContain("MODE CYCLING", VisibleText(view));
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AutoSwitchAppsDialog_BindsCleanly_AndTogglesPredefinedApps()
+    {
+        var vm = new AutoSwitchAppsViewModel("Painting", "Photoshop", "obs64");
+        using var errors = BindingErrors.Capture();
+        var dialog = new AutoSwitchAppsDialog(vm);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+        errors.AssertNone(nameof(AutoSwitchAppsDialog));
+
+        var buttons = dialog.GetVisualDescendants().OfType<Button>().ToList();
+        var kritaBtn = buttons.Single(b => Equals(b.Content, "Krita"));
+        var photoshopBtn = buttons.Single(b => Equals(b.Content, "Photoshop"));
+        var lastAppBtn = buttons.Single(b => Equals(b.Content, "obs64"));
+
+        Assert.NotNull(ButtonIcon.GetData(kritaBtn));
+        Assert.NotNull(ButtonIcon.GetData(photoshopBtn));
+        Assert.NotNull(ButtonIcon.GetData(lastAppBtn));
+
+        Assert.Contains("selected", photoshopBtn.Classes);
+        Assert.DoesNotContain("selected", kritaBtn.Classes);
+
+        kritaBtn.Command!.Execute(kritaBtn.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("selected", kritaBtn.Classes);
+        Assert.Equal("Photoshop, krita", vm.AppsText);
+
+        var saveBtn = buttons.Single(b => Equals(b.Content, "Save"));
+        saveBtn.Command!.Execute(saveBtn.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Photoshop, krita", vm.Result);
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
+    public void AppIcons_ResolveForAllPresetApps_AndBindOnButtonsAndScrollTabs()
+    {
+        static Geometry? IconFor(string input) =>
+            AppIconConverter.Instance.Convert(
+                input, typeof(Geometry), null, CultureInfo.InvariantCulture) as Geometry;
+
+        foreach (var app in ButtonPresets.Apps)
+        {
+            Assert.NotEqual("IconApplication", AppIconConverter.ResourceKeyFor(app.Key));
+            Assert.NotNull(IconFor(app.Key));
+        }
+
+        foreach (var app in AppScrollPresets.Apps)
+        {
+            Assert.NotEqual("IconApplication", AppIconConverter.ResourceKeyFor(app.Key));
+            Assert.NotNull(IconFor(app.Key));
+        }
+
+        foreach (var app in AppAutoSwitchRules.PredefinedApps)
+        {
+            Assert.NotEqual("IconApplication", AppIconConverter.ResourceKeyFor(app.RuleName));
+            Assert.NotNull(IconFor(app.RuleName));
+        }
+
+        Assert.Equal("IconApplication", AppIconConverter.ResourceKeyFor("unknown-app-xyz"));
+        Assert.NotNull(IconFor("unknown-app-xyz"));
+
+        var profile = new Profile
+        {
+            Tablet = "Huion RTM-500",
+            OutputMode = TestOtd.Output(),
+            BindingSettings = new BindingSettings
+            {
+                AuxButtons = [null!, null!, null!, null!],
+                PenButtons = [null!, null!],
+            },
+        };
+        var settings = new Settings { Profiles = new ProfileCollection { profile } };
+        var tabletVm = new TabletDetailViewModel(
+            profile,
+            settings,
+            applyAction: _ => Task.FromResult(SettingsApplyOutcome.Live));
+
+        using (var errors = BindingErrors.Capture())
+        {
+            var tabletView = new TabletDetailView { DataContext = tabletVm };
+            var window = HarnessTests.Show(tabletView);
+            tabletView.FindControl<RadioButton>("ButtonsTab")!.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            window.Measure(new Avalonia.Size(1000, 700));
+            window.Arrange(new Avalonia.Rect(0, 0, 1000, 700));
+            Dispatcher.UIThread.RunJobs();
+            errors.AssertNone($"{nameof(TabletDetailView)}.ButtonsTabIcons");
+
+            var tabButtons = tabletView.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.DataContext is ButtonAppTabOption).ToList();
+            Assert.NotEmpty(tabButtons);
+            Assert.All(tabButtons, b => Assert.NotNull(ButtonIcon.GetData(b)));
+            window.Close();
+        }
+
+        var scrollVm = new BindingEditorViewModel(
+            new AuxBinding(AuxKind.Scroll, AuxCombo.Unbound, AuxKeyBinding.None, "Up", 240),
+            "Clockwise",
+            new BindingEditorOptions(AllowMouse: false, AllowScroll: true));
+        using (var errors = BindingErrors.Capture())
+        {
+            var scrollDlg = new BindingEditorDialog { DataContext = scrollVm, Width = 880, Height = 580 };
+            scrollDlg.Show();
+            scrollDlg.Measure(new Avalonia.Size(880, 580));
+            scrollDlg.Arrange(new Avalonia.Rect(0, 0, 880, 580));
+            Dispatcher.UIThread.RunJobs();
+            errors.AssertNone($"{nameof(BindingEditorDialog)}.ScrollTabIcons");
+
+            var scrollTabButtons = scrollDlg.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.DataContext is ScrollAppTabOption).ToList();
+            Assert.NotEmpty(scrollTabButtons);
+            Assert.All(scrollTabButtons, b => Assert.NotNull(ButtonIcon.GetData(b)));
+            scrollDlg.Close();
+        }
     }
 }

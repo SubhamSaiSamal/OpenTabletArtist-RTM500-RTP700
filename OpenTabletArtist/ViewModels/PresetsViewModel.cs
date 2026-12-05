@@ -65,11 +65,14 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
         if (_autoSwitch == null) return;
 
         var current = AppAutoSwitchRules.FormatDisplay(_autoSwitch.AppsFor(name));
-        var seen = _autoSwitch.LastOtherApp;
-        var prompt = "Applications that load this preset when they come to the front, separated by commas "
-                     + "(for example: krita, Photoshop). Leave it empty to unlink."
-                     + (string.IsNullOrEmpty(seen) ? "" : $"\n\nLast application in front: {seen}");
-        var answer = await _dialogs.ShowInputAsync($"Auto-switch to \"{name}\"", prompt, current);
+        var otherPresetApps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var other in Presets.Where(p => !string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            foreach (var app in _autoSwitch.AppsFor(other.Name))
+                otherPresetApps.TryAdd(AppAutoSwitchRules.Normalize(app), other.Name);
+        }
+
+        var answer = await _dialogs.ShowAutoSwitchAppsAsync(name, current, _autoSwitch.LastOtherApp, otherPresetApps);
         if (answer == null) return; // cancelled
 
         var apps = AppAutoSwitchRules.ParseList(answer);

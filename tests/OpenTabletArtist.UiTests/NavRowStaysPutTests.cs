@@ -41,6 +41,116 @@ public class NavRowStaysPutTests
         Assert.Equal(withoutHeight, withHeight);
     }
 
+    [AvaloniaFact]
+    public void NavRow_WrapsWordmarks_InsteadOfClippingSwitcher_AtMinimumWidth()
+    {
+        var wordmarks = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Bottom,
+        };
+        foreach (var label in new[] { "Home", "Tablet", "Pen", "Scribble", "Settings", "Advanced", "Health" })
+        {
+            wordmarks.Children.Add(new NavTab
+            {
+                Content = label,
+                GroupName = "Wordmarks",
+                Theme = (ControlTheme?)Application.Current!.FindResource("WordmarkNav"),
+                Margin = new Thickness(0, 3, 22, 1),
+            });
+        }
+
+        var switcher = new TabletSwitcherBar
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(16, 0, 0, 0),
+            Tablets = new[] { "Huion RTM-500" },
+        };
+
+        var nav = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Margin = new Thickness(24, 34, 20, 0),
+            MinHeight = (double)Application.Current!.FindResource("NavRowHeight")!,
+        };
+        Grid.SetColumn(wordmarks, 0);
+        Grid.SetColumn(switcher, 1);
+        nav.Children.Add(wordmarks);
+        nav.Children.Add(switcher);
+
+        var window = new Window { Content = nav, Width = 800, Height = 500 };
+        window.Show();
+        window.Measure(new Size(800, 500));
+        window.Arrange(new Rect(0, 0, 800, 500));
+        Dispatcher.UIThread.RunJobs();
+
+        var right = switcher.TranslatePoint(new Point(switcher.Bounds.Width, 0), window);
+        Assert.True(switcher.Bounds.Width > 0);
+        Assert.True(right is { } p && p.X <= window.Width,
+            $"TabletSwitcherBar overflows window at 800px: right={right?.X}");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void FooterCaptureButton_FitsAtMinimumWidth_WithoutClipping()
+    {
+        var footer = new SettingsFooterView
+        {
+            DataContext = new
+            {
+                SettingsSession = new
+                {
+                    CanEditSettings = true,
+                    SettingsBusy = false,
+                    SettingsPaused = false,
+                    SaveStatusText = "Driver settings changed. Reload to continue.",
+                    HasUnsavedChanges = false,
+                },
+                Connection = new
+                {
+                    DiscardedChangeNotice = "",
+                    HasDiscardedChangeNotice = false,
+                    SettingsRefreshedNotice = "",
+                    HasSettingsRefreshedNotice = false,
+                    HasSettingsNotice = false,
+                    DismissSettingsNoticesCommand = (System.Windows.Input.ICommand?)null,
+                },
+                SaveSettingsCommand = (System.Windows.Input.ICommand?)null,
+                RevertSettingsCommand = (System.Windows.Input.ICommand?)null,
+            },
+        };
+        var captureButton = new Button
+        {
+            Content = "Capture page",
+            Theme = (ControlTheme?)Application.Current!.FindResource("GhostButton"),
+            Padding = new Thickness(14, 5),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var captureBorder = new Border
+        {
+            Padding = new Thickness(0, 6, 24, 6),
+            Child = captureButton,
+        };
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(footer, 0);
+        Grid.SetColumn(captureBorder, 1);
+        row.Children.Add(footer);
+        row.Children.Add(captureBorder);
+
+        var window = new Window { Content = row, Width = 800, Height = 200 };
+        window.Show();
+        window.Measure(new Size(800, 200));
+        window.Arrange(new Rect(0, 0, 800, 200));
+        Dispatcher.UIThread.RunJobs();
+
+        var right = captureButton.TranslatePoint(new Point(captureButton.Bounds.Width, 0), window);
+        Assert.True(captureButton.Bounds.Width > 0);
+        Assert.True(right is { } p && p.X <= window.Width,
+            $"Capture page button overflows footer at 800px: right={right?.X}");
+        window.Close();
+    }
+
     /// <summary>The reserved height is still the switcher's, so reserving it still hides the difference.</summary>
     /// <remarks>
     /// Separate from the test above because it fails for a different reason. That one says the nav moved;

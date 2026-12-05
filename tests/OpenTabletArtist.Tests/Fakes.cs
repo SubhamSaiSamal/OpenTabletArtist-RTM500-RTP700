@@ -82,6 +82,13 @@ internal sealed class FakeDialogService : IDialogService
     public Task<string?> ShowInputAsync(string title, string prompt, string defaultValue = "")
         => Task.FromResult(InputResult);
 
+    public Task<string?> ShowAutoSwitchAppsAsync(
+        string presetName,
+        string currentApps = "",
+        string? lastOtherApp = null,
+        IReadOnlyDictionary<string, string>? otherPresetApps = null)
+        => Task.FromResult(InputResult);
+
     public Task<HotkeyChord?> ShowHotkeyCaptureAsync(HotkeyChord? initial = null) => Task.FromResult(HotkeyResult);
 
 

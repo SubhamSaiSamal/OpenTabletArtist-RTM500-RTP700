@@ -1,6 +1,7 @@
 <UserControl x:Class="OpenTabletArtist.Views.PenButtonsView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:OpenTabletArtist.Converters"
              xmlns:ctrl="using:OpenTabletArtist.Controls"
              xmlns:views="using:OpenTabletArtist.Views">
 
@@ -46,6 +47,7 @@
                             <Button Theme="{StaticResource PresetButton}"
                                     Classes.selected="{Binding IsSelected}"
                                     Command="{Binding PickCommand}" CommandParameter="{Binding}"
+                                    ctrl:ButtonIcon.Data="{Binding Key, Converter={x:Static conv:AppIconConverter.Instance}}"
                                     Content="{Binding Name}"
                                     FontWeight="SemiBold"
                                     FontSize="{DynamicResource TypeCaptionSize}"

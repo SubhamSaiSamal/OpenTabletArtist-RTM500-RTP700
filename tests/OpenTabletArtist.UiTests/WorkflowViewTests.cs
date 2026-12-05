@@ -330,13 +330,13 @@ public class WorkflowViewTests
         Assert.NotNull(ButtonIcon.GetData(photoshopBtn));
         Assert.NotNull(ButtonIcon.GetData(lastAppBtn));
 
-        Assert.True(photoshopBtn.Classes.Contains("selected"));
-        Assert.False(kritaBtn.Classes.Contains("selected"));
+        Assert.Contains("selected", photoshopBtn.Classes);
+        Assert.DoesNotContain("selected", kritaBtn.Classes);
 
         kritaBtn.Command!.Execute(kritaBtn.CommandParameter);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(kritaBtn.Classes.Contains("selected"));
+        Assert.Contains("selected", kritaBtn.Classes);
         Assert.Equal("Photoshop, krita", vm.AppsText);
 
         var saveBtn = buttons.Single(b => Equals(b.Content, "Save"));
@@ -375,7 +375,16 @@ public class WorkflowViewTests
         Assert.Equal("IconApplication", AppIconConverter.ResourceKeyFor("unknown-app-xyz"));
         Assert.NotNull(IconFor("unknown-app-xyz"));
 
-        var profile = new Profile { Tablet = "Huion RTM-500", OutputMode = TestOtd.Output() };
+        var profile = new Profile
+        {
+            Tablet = "Huion RTM-500",
+            OutputMode = TestOtd.Output(),
+            BindingSettings = new BindingSettings
+            {
+                AuxButtons = [null!, null!, null!, null!],
+                PenButtons = [null!, null!],
+            },
+        };
         var settings = new Settings { Profiles = new ProfileCollection { profile } };
         var tabletVm = new TabletDetailViewModel(
             profile,
@@ -387,6 +396,9 @@ public class WorkflowViewTests
             var tabletView = new TabletDetailView { DataContext = tabletVm };
             var window = HarnessTests.Show(tabletView);
             tabletView.FindControl<RadioButton>("ButtonsTab")!.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            window.Measure(new Avalonia.Size(1000, 700));
+            window.Arrange(new Avalonia.Rect(0, 0, 1000, 700));
             Dispatcher.UIThread.RunJobs();
             errors.AssertNone($"{nameof(TabletDetailView)}.ButtonsTabIcons");
 
@@ -405,6 +417,8 @@ public class WorkflowViewTests
         {
             var scrollDlg = new BindingEditorDialog { DataContext = scrollVm, Width = 880, Height = 580 };
             scrollDlg.Show();
+            scrollDlg.Measure(new Avalonia.Size(880, 580));
+            scrollDlg.Arrange(new Avalonia.Rect(0, 0, 880, 580));
             Dispatcher.UIThread.RunJobs();
             errors.AssertNone($"{nameof(BindingEditorDialog)}.ScrollTabIcons");
 

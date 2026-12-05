@@ -397,6 +397,7 @@ internal sealed class FakeConnectionState : IConnectionState
 internal sealed class FakeSettingsCoordinator : ISettingsCoordinator
 {
     public Settings? CurrentSettings { get; set; }
+    public bool HasUnsavedChanges { get; set; }
     public Settings? Applied { get; private set; }
     public int ApplyCalls { get; private set; }
     public int RestoreCalls { get; private set; }

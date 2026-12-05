@@ -266,6 +266,7 @@ public class ProfileSwitchServiceTests
     public async Task AnAutomaticLoad_IsSkipped_WhenThereAreUnsavedChanges()
     {
         var (service, settings, _) = Open();
+        settings.HasUnsavedChanges = true;
         var asked = false;
         string? skipped = null;
         var announced = false;
@@ -295,5 +296,32 @@ public class ProfileSwitchServiceTests
 
         Assert.True(await service.SwitchToAsync("Draw")); // a load by hand afterwards is not
         Assert.False(automatic);
+    }
+
+    [Fact]
+    public async Task AnAutomaticLoad_SwitchesBetweenDifferentPresets_WhenNoManualEditsWaitUnsaved()
+    {
+        var (service, settings, store) = Open();
+        store.Existing.Add(Path.Combine(Directory, "Paint.json"));
+        settings.Changes = true;
+        settings.HasUnsavedChanges = false;
+
+        // First auto-switch from clean startup loads "Draw" and leaves memory != saved disk settings.
+        Assert.True(await service.SwitchToAsync("Draw", automatic: true));
+        settings.HasUnsavedChanges = true;
+        Assert.True(await service.SwitchToAsync("Paint", automatic: true));
+        Assert.Equal(2, settings.ApplyCalls);
+
+        // Once the artist makes a manual edit (new Stamp), auto-switching protects it until saved.
+        settings.Stamp = new SettingsStamp(settings, settings.Stamp.Generation + 1);
+        string? skipped = null;
+        service.AutoSwitchSkipped += name => skipped = name;
+        Assert.False(await service.SwitchToAsync("Draw", automatic: true));
+        Assert.Equal("Draw", skipped);
+
+        // Saving the current state (or saving a preset) lets auto-switching continue seamlessly.
+        settings.HasUnsavedChanges = false;
+        Assert.True(await service.SwitchToAsync("Draw", automatic: true));
+        Assert.Equal(3, settings.ApplyCalls);
     }
 }

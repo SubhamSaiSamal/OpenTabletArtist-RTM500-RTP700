@@ -212,6 +212,7 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
 
         var path = Path.Combine(PresetDirectory, $"{name}.json");
         _store.Save(settings, path);
+        _profileSwitch.MarkWorkspaceClean();
         await LoadAsync();
     }
 
@@ -236,6 +237,7 @@ public partial class PresetsViewModel : ObservableObject, IDisposable
 
         var path = Path.Combine(PresetDirectory, $"{name}.json");
         _store.Save(settings, path);
+        _profileSwitch.MarkWorkspaceClean();
         await LoadAsync();
     }
 
